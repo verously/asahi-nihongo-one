@@ -1,0 +1,42 @@
+name: Update Asahi & ANN News Videos
+
+on:
+  schedule:
+    # Run every 6 hours (00:15, 06:15, 12:15, 18:15 UTC)
+    - cron: '15 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pykakasi
+        run: pip install -r requirements.txt
+
+      - name: Fetch latest ANN & Asahi videos with Furigana + zh-TW subtitles
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 scripts/fetch_videos.py
+
+      - name: Commit updated data/videos.json if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/videos.json
+          if git diff --staged --quiet; then
+            echo "No new news videos to commit."
+          else
+            git commit -m "chore: update ANN & Asahi bilingual news videos"
+            git push
+          fi
