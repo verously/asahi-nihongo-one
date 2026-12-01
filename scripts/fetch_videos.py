@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """
-Fetches latest public Japanese news videos from ANNnewsCH (TV Asahi) and
-The Asahi Shimbun official YouTube Atom RSS feeds, extracts official broadcast
-scripts (plus linked public Asahi article paragraphs when available),
-annotates Furigana with pykakasi, translates sentences to Traditional Chinese
-(zh-TW, optionally via GEMINI_API_KEY), and writes data/videos.json.
+Fetches verified straight-news Japanese TV broadcast videos from ANNnewsCH (TV Asahi)
+and TBS NEWS DIG official YouTube Atom RSS feeds.
+
+Strict Verbatim Quality Filter:
+- Only accepts straight-news announcer broadcasts whose official RSS description is
+  written in spoken Japanese broadcast style (です・ます), matching the video narration.
+- Excludes talk shows / magazine segments (e.g., ワイド！スクランブル, スーパーJチャンネル,
+  モーニングショー, グッド！モーニング, 報道ステーション), #shorts excerpts, livestreams,
+  silent/entertainment clips, and rewritten multi-section web columns (■ headings).
+- Never truncates valid broadcast scripts and preserves a rolling archive of up to 14
+  verified videos in data/videos.json.
 """
 
 import datetime
-import html
 import json
 import os
 import re
@@ -25,10 +30,10 @@ CHANNELS = [
         "id": "UCGCZAYq5Xxojl_tSXcVJhiQ",
     },
     {
-        "key": "asahi",
-        "name": "朝日新聞社公式（@asahicom）",
-        "shortName": "朝日新聞公式",
-        "id": "UCMKvT0YVLufHMdGLH89J1oA",
+        "key": "tbs",
+        "name": "TBS NEWS DIG",
+        "shortName": "TBS NEWS",
+        "id": "UC6AG81pAkf6Lbi_1VC5NmPA",
     },
 ]
 
@@ -40,8 +45,19 @@ NS = {
 
 KANJI_RE = re.compile(r"[\u4e00-\u9fff々]")
 OUT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "videos.json")
-MAX_VIDEOS_TOTAL = 12
-MAX_CUES_PER_VIDEO = 18
+MAX_ARCHIVE_VIDEOS = 14
+MAX_CUES_PER_VIDEO = 40
+
+# Title patterns that indicate talk shows, studio panels, shorts excerpts, or non-verbatim clips
+EXCLUDED_TITLE_RE = re.compile(
+    r"【(?:ワイド！スクランブル|スーパーJチャンネル|グッド！モーニング|羽鳥慎一モーニングショー|"
+    r"報道ステーション|ABEMA|ニュースまとめ|ニュースライブ|見逃し配信|現場空撮|ライブ|LIVE|"
+    r"予告動画|特集|解説|検証)】|#shorts|＜芸能動画＞|\[LIVE\]|【LIVE】",
+    re.I,
+)
+
+DESU_MASU_RE = re.compile(r"(?:です|ます|ました|ません|でしょう|ということです|としています|みられます)[。！？]")
+DA_DEARU_RE = re.compile(r"(?:だ|である|だった|という|ている|ていた)[。]")
 
 
 def trim_okurigana(orig: str, hira: str) -> str:
@@ -75,12 +91,9 @@ def annotate_furigana(kks, text: str) -> str:
     return "".join(parts)
 
 
-def clean_description(raw_desc: str):
-    asahi_match = re.search(r"https?://www\.asahi\.com/articles/[A-Z0-9]+\.html", raw_desc)
-    article_url = asahi_match.group(0) if asahi_match else ""
-
+def clean_description(raw_desc: str) -> str:
     body = re.split(
-        r"【最新記事】|【朝日新聞で読む】|【高市政権まとめ】|\[テレ朝NEWS\]|▼|＝＝＝＝|----+",
+        r"【最新記事】|【朝日新聞で読む】|【高市政権まとめ】|\[テレ朝NEWS\]|▼|◇|＝＝＝＝|----+|\nhttps?://",
         raw_desc,
         maxsplit=1,
     )[0].strip()
@@ -92,20 +105,35 @@ def clean_description(raw_desc: str):
             continue
         if re.match(r"^https?://", line) or line.startswith("#"):
             continue
-        if any(
-            skip in line
-            for skip in [
-                "※この映像にはナレーションはありません",
-                "会見の模様をノーカットで配信",
-                "関連するニュースをお伝えします",
-                "https://",
-                "http://",
-            ]
-        ):
+        if "https://" in line or "http://" in line:
+            continue
+        # Strip trailing copyright credits like （C）CABLE NEWS NETWORK 2026
+        line = re.sub(r"[（(]C[）)].*$", "", line).strip()
+        if not line:
             continue
         cleaned_lines.append(line)
 
-    return "\n".join(cleaned_lines), article_url
+    return "\n".join(cleaned_lines)
+
+
+def is_verbatim_straight_news(title: str, raw_desc: str, cleaned_text: str) -> tuple[bool, str]:
+    if EXCLUDED_TITLE_RE.search(title):
+        return False, "excluded_show_or_live_or_shorts"
+    if "※この映像にはナレーションはありません" in raw_desc:
+        return False, "no_narration_clip"
+    if "■" in cleaned_text:
+        return False, "multi_section_web_column"
+    if len(cleaned_text) < 150 or len(cleaned_text) > 1250:
+        return False, f"length_out_of_range({len(cleaned_text)})"
+
+    desu_masu = len(DESU_MASU_RE.findall(cleaned_text))
+    da_dearu = len(DA_DEARU_RE.findall(cleaned_text))
+    if desu_masu < 3:
+        return False, f"too_few_desu_masu({desu_masu})"
+    if da_dearu > desu_masu:
+        return False, f"written_essay_style(dm={desu_masu},da={da_dearu})"
+
+    return True, f"ok(dm={desu_masu},da={da_dearu})"
 
 
 def split_sentences(raw_text: str):
@@ -115,8 +143,6 @@ def split_sentences(raw_text: str):
 
     for block in blocks:
         if block.startswith("■"):
-            sentences.append({"text": block.lstrip("■").strip(), "speaker": "見出し"})
-            pending_speaker = ""
             continue
 
         is_speaker = len(block) <= 28 and not re.search(r"[。！？!?「」｢｣]", block)
@@ -134,31 +160,10 @@ def split_sentences(raw_text: str):
     return sentences[:MAX_CUES_PER_VIDEO]
 
 
-def fetch_public_asahi_paragraphs(article_url: str):
-    if not article_url.startswith("https://www.asahi.com/articles/"):
-        return []
-    try:
-        req = urllib.request.Request(
-            article_url, headers={"User-Agent": "Mozilla/5.0 (compatible; AsahiNihongoOne/1.0)"}
-        )
-        raw = urllib.request.urlopen(req, timeout=4).read().decode("utf-8", "ignore")
-        cleaned = re.sub(r"<script\b[^>]*>.*?</script>", "", raw, flags=re.S | re.I)
-        cleaned = re.sub(r"<style\b[^>]*>.*?</style>", "", cleaned, flags=re.S | re.I)
-        blocked = [
-            "朝日新聞デジタル", "有料会員", "ログイン", "著作権", "無断転載",
-            "ブラウザ", "Cookie", "ニュースレター", "おすすめ記事", "関連記事",
-            "購読", "アプリで読む", "シェアする", "[PR]",
-        ]
-        paras = []
-        for m in re.findall(r"<p\b[^>]*>(.*?)</p>", cleaned, flags=re.S | re.I):
-            txt = html.unescape(re.sub(r"<[^>]+>", "", m))
-            for line in txt.splitlines():
-                t = re.sub(r"\s+", " ", line).strip()
-                if len(t) >= 25 and "。" in t and not any(b in t for b in blocked) and t not in paras:
-                    paras.append(t)
-        return paras[:6]
-    except Exception:
-        return []
+def normalize_title_key(title: str) -> str:
+    t = re.sub(r"【[^】]+】|\([^)]+\)|（[^）]+）|｜.*$|#.*$", "", title)
+    t = re.sub(r"[\s　「」『』“”\"'…・]", "", t)
+    return t[:18]
 
 
 def translate_single(text: str) -> str:
@@ -238,10 +243,11 @@ def translate_batch(texts):
 
 def fetch_channel_entries(ch):
     url = f"https://www.youtube.com/feeds/videos.xml?channel_id={ch['id']}"
-    req = urllib.request.Request(url, headers={"User-Agent": "AsahiNihongoOne/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "AsahiNihongoOne/2.0"})
     xml_bytes = urllib.request.urlopen(req, timeout=15).read()
     root = ET.fromstring(xml_bytes)
     items = []
+    skipped = 0
     for entry in root.findall("atom:entry", NS):
         vid = entry.findtext("yt:videoId", "", NS).strip()
         title = entry.findtext("atom:title", "", NS).strip()
@@ -249,12 +255,17 @@ def fetch_channel_entries(ch):
         raw_desc = entry.findtext("media:group/media:description", "", NS) or ""
         if not vid or not title:
             continue
-        if re.search(r"【ライブ】|【国会ライブ】|【LIVE】|ニュースまとめ.*LIVE", title):
+
+        cleaned = clean_description(raw_desc)
+        ok, reason = is_verbatim_straight_news(title, raw_desc, cleaned)
+        if not ok:
+            skipped += 1
+            print(f"[skip] {vid} ({ch['key']}) {reason} | {title[:45]}", flush=True)
             continue
 
-        script_text, article_url = clean_description(raw_desc)
-        sent_objs = split_sentences(script_text)
-        if len(sent_objs) < 2 and not article_url:
+        sent_objs = split_sentences(cleaned)
+        if len(sent_objs) < 3:
+            skipped += 1
             continue
 
         items.append(
@@ -265,85 +276,106 @@ def fetch_channel_entries(ch):
                 "channelShort": ch["shortName"],
                 "titleJp": title,
                 "publishedAt": published,
-                "articleUrl": article_url,
-                "scriptText": script_text,
+                "articleUrl": "",
                 "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
                 "sentObjs": sent_objs,
+                "syncMode": "straight_news_verbatim",
             }
         )
-    print(f"[rss] {ch['key']}: {len(items)} candidate videos", flush=True)
+    print(f"[rss] {ch['key']}: {len(items)} verified straight-news, {skipped} filtered out", flush=True)
     return items
 
 
+def validate_cached_video(v: dict) -> bool:
+    """Re-validates cached archive entries so legacy mismatched clips are purged."""
+    if v.get("channelKey") not in {"ann", "tbs"}:
+        return False
+    title = v.get("titleJp", "")
+    cues = v.get("cues", [])
+    if not cues or len(cues) < 3:
+        return False
+    if any(c.get("speaker") == "見出し" for c in cues):
+        return False
+    if not all(c.get("zh") for c in cues):
+        return False
+    joined = "\n".join(c.get("jpPlain", "") for c in cues)
+    ok, _ = is_verbatim_straight_news(title, joined, joined)
+    return ok
+
+
 def main():
-    existing_by_id = {}
+    existing_valid = {}
     if os.path.exists(OUT_PATH):
         try:
             old = json.load(open(OUT_PATH, encoding="utf-8"))
             for v in old.get("videos", []):
-                if v.get("videoId") and v.get("cues"):
-                    existing_by_id[v["videoId"]] = v
+                if v.get("videoId") and validate_cached_video(v):
+                    existing_valid[v["videoId"]] = v
+                else:
+                    print(f"[purge] removed non-verbatim cached video: {v.get('videoId')} | {v.get('titleJp', '')[:42]}", flush=True)
         except Exception:
             pass
 
-    all_raw = []
+    fresh_raw = []
     for ch in CHANNELS:
         try:
-            all_raw.extend(fetch_channel_entries(ch))
+            fresh_raw.extend(fetch_channel_entries(ch))
         except Exception as exc:
             print(f"[warn] Failed to fetch {ch['key']}: {exc}", flush=True)
-
-    all_raw.sort(key=lambda x: x["publishedAt"], reverse=True)
-    selected = all_raw[:MAX_VIDEOS_TOTAL]
 
     kks = pykakasi.kakasi()
     translator_label = "Gemini AI + pykakasi" if os.environ.get("GEMINI_API_KEY") else "繁中自動翻譯 + pykakasi 振假名"
 
-    final_videos = []
-    for item in selected:
+    merged_by_id = dict(existing_valid)
+    for item in fresh_raw:
         vid = item["videoId"]
-        if vid in existing_by_id and all(c.get("zh") for c in existing_by_id[vid].get("cues", [])):
-            final_videos.append(existing_by_id[vid])
+        if vid in merged_by_id:
             print(f"[cache] {vid} ({item['channelShort']})", flush=True)
             continue
 
         sent_objs = item["sentObjs"]
-        if item["articleUrl"] and len(item.get("scriptText", "")) < 180:
-            extra_paras = fetch_public_asahi_paragraphs(item["articleUrl"])
-            if len(extra_paras) >= 2:
-                sent_objs = split_sentences("\n".join(extra_paras))
-        if len(sent_objs) < 2:
-            continue
         all_jp = [item["titleJp"]] + [s["text"] for s in sent_objs]
         zh_list = translate_batch(all_jp)
         ruby_list = [annotate_furigana(kks, t) for t in all_jp]
 
-        final_videos.append(
-            {
-                "videoId": vid,
-                "channelKey": item["channelKey"],
-                "channelName": item["channelName"],
-                "channelShort": item["channelShort"],
-                "publishedAt": item["publishedAt"],
-                "articleUrl": item["articleUrl"],
-                "thumbnail": item["thumbnail"],
-                "titleJp": item["titleJp"],
-                "titleRuby": ruby_list[0],
-                "titleZh": zh_list[0],
-                "translator": translator_label,
-                "cues": [
-                    {
-                        "id": idx,
-                        "speaker": s["speaker"],
-                        "jpPlain": s["text"],
-                        "jpRuby": ruby_list[idx + 1],
-                        "zh": zh_list[idx + 1],
-                    }
-                    for idx, s in enumerate(sent_objs)
-                ],
-            }
-        )
-        print(f"[fresh] {vid} ({item['channelShort']}) -> {len(sent_objs)} cues")
+        merged_by_id[vid] = {
+            "videoId": vid,
+            "channelKey": item["channelKey"],
+            "channelName": item["channelName"],
+            "channelShort": item["channelShort"],
+            "publishedAt": item["publishedAt"],
+            "articleUrl": item["articleUrl"],
+            "thumbnail": item["thumbnail"],
+            "titleJp": item["titleJp"],
+            "titleRuby": ruby_list[0],
+            "titleZh": zh_list[0],
+            "translator": translator_label,
+            "syncMode": "straight_news_verbatim",
+            "cues": [
+                {
+                    "id": idx,
+                    "speaker": s["speaker"],
+                    "jpPlain": s["text"],
+                    "jpRuby": ruby_list[idx + 1],
+                    "zh": zh_list[idx + 1],
+                }
+                for idx, s in enumerate(sent_objs)
+            ],
+        }
+        print(f"[fresh] {vid} ({item['channelShort']}) -> {len(sent_objs)} cues", flush=True)
+
+    # Sort newest first and deduplicate identical stories
+    sorted_all = sorted(merged_by_id.values(), key=lambda x: x.get("publishedAt", ""), reverse=True)
+    final_videos = []
+    seen_titles = set()
+    for v in sorted_all:
+        key = normalize_title_key(v.get("titleJp", ""))
+        if key in seen_titles:
+            continue
+        seen_titles.add(key)
+        final_videos.append(v)
+        if len(final_videos) >= MAX_ARCHIVE_VIDEOS:
+            break
 
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     payload = {
@@ -353,7 +385,7 @@ def main():
     }
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
-    print(f"Wrote {len(final_videos)} videos to {OUT_PATH}")
+    print(f"Wrote {len(final_videos)} verified straight-news videos to {OUT_PATH}", flush=True)
 
 
 if __name__ == "__main__":

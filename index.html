@@ -204,6 +204,7 @@
       background: rgba(15, 18, 24, 0.84); color: #fff;
     }
     .thumb-tag.ann { border-left: 3px solid #ef4444; }
+    .thumb-tag.tbs { border-left: 3px solid #2563eb; }
     .thumb-tag.asahi { border-left: 3px solid #3b82f6; }
     .thumb-tag.local { border-left: 3px solid #10b981; }
     .thumb-count {
@@ -426,7 +427,7 @@
         <div class="brand-mark">ONE</div>
         <div style="min-width:0">
           <div class="brand-title">朝日・ANN 公開新聞雙語影片學習器</div>
-          <div class="brand-sub">站內直播不導外 × ANNnewsCH & 朝日新聞公式 × 可開關中日雙語字幕</div>
+          <div class="brand-sub">站內直播不導外 × 嚴選主播原稿直報（ANN テレ朝・TBS NEWS）× 可開關中日雙語字幕</div>
         </div>
       </div>
 
@@ -447,9 +448,9 @@
       <div class="feed-panel">
         <div class="feed-header">
           <div class="channel-pills">
-            <button class="pill active" data-channel="all">全部新聞影片</button>
+            <button class="pill active" data-channel="all">全部主播直報</button>
             <button class="pill" data-channel="ann">ANNnewsCH（電視朝日）</button>
-            <button class="pill" data-channel="asahi">朝日新聞社公式（@asahicom）</button>
+            <button class="pill" data-channel="tbs">TBS NEWS DIG</button>
           </div>
           <div class="btn-group">
             <span id="feed-status" class="label-muted">正在載入每日雙語新聞清單…</span>
@@ -651,6 +652,7 @@
       subSize: 'md',
       autoScroll: true,
       peeked: {},
+      userSnapped: false,
       savedSentences: [],
       ytReady: false,
       ytPlayer: null,
@@ -703,17 +705,22 @@
       return '';
     }
 
-    function distributeTimestamps(cues, totalDuration, startIdx = 0, startSec = 1.5) {
+    function distributeTimestamps(cues, totalDuration, startIdx = 0, startSec = 1.0) {
       if (!cues.length) return cues;
       const safeDur = Math.max(15, totalDuration || 60);
-      const endMargin = Math.min(2.0, safeDur * 0.04);
+      const endMargin = Math.min(2.5, safeDur * 0.05);
       const slice = cues.slice(startIdx);
-      const totalW = slice.reduce((acc, c) => acc + Math.max(8, (c.jpPlain || '').length), 0);
+      // Weight each Japanese news sentence by spoken length + natural pause (longer for interview quotes)
+      const weights = slice.map((c) => {
+        const chars = Math.max(10, (c.jpPlain || '').replace(/[「」『』、。・\s]/g, '').length);
+        const quoteBonus = c.speaker ? 6 : 2;
+        return chars + quoteBonus;
+      });
+      const totalW = weights.reduce((a, b) => a + b, 0);
       const usable = Math.max(5, safeDur - startSec - endMargin);
       let cursor = startSec;
       for (let i = 0; i < slice.length; i++) {
-        const w = Math.max(8, (slice[i].jpPlain || '').length);
-        const span = (w / totalW) * usable;
+        const span = (weights[i] / totalW) * usable;
         slice[i].start = Number(cursor.toFixed(2));
         cursor += span;
         slice[i].end = Number(cursor.toFixed(2));
@@ -806,8 +813,8 @@
             const d = ev.target.getDuration();
             if (d && d > 5) {
               state.duration = d;
-              if (state.cues.length && !state.cues[0].exactTimestamps) {
-                distributeTimestamps(state.cues, d, 0, Math.min(1.5, d * 0.03));
+              if (state.cues.length && !state.cues[0].exactTimestamps && !state.userSnapped) {
+                distributeTimestamps(state.cues, d, 0, Math.min(1.2, d * 0.02));
                 renderTranscript();
               }
               updateTimeUI();
@@ -819,8 +826,8 @@
             const d = ev.target.getDuration();
             if (d && d > 5 && Math.abs(d - state.duration) > 1.5) {
               state.duration = d;
-              if (state.cues.length && !state.cues[0].exactTimestamps) {
-                distributeTimestamps(state.cues, d, 0, Math.min(1.5, d * 0.03));
+              if (state.cues.length && !state.cues[0].exactTimestamps && !state.userSnapped) {
+                distributeTimestamps(state.cues, d, 0, Math.min(1.2, d * 0.02));
                 renderTranscript();
               }
             }
@@ -928,6 +935,7 @@
       state.timingOffset = 0;
       state.activeCueIdx = 0;
       state.peeked = {};
+      state.userSnapped = false;
       document.getElementById('offset-readout').textContent = '0s';
       document.getElementById('embed-error').classList.add('hidden');
 
@@ -1117,6 +1125,7 @@
           e.stopPropagation();
           const idx = Number(b.dataset.snap);
           const now = getCurrentPlaybackTime();
+          state.userSnapped = true;
           state.timingOffset = 0;
           document.getElementById('offset-readout').textContent = '0s';
           distributeTimestamps(state.cues, state.duration, idx, Math.max(0, now));
