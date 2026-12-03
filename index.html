@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>朝日・ANN 公開新聞雙語影片學習器 — Asahi Nihongo ONE</title>
-  <meta name="description" content="NHK ONE 風格：內嵌播放 ANNnewsCH 電視朝日與朝日新聞社官方新聞影片，不導外直接觀看並即時開關日文、振假名與繁體中文字幕。" />
+  <title>朝日・テレ朝NEWS 雙語新聞影片學習器 — Whisper 語音精準對齊版</title>
+  <meta name="description" content="直接串流播放テレ朝NEWS（電視朝日）公開 HLS 新聞影片，以 Whisper 語音辨識實測產出毫秒級精準日文字幕、自動振假名與繁體中文翻譯，支援雙語字幕獨立開關與單句循環跟讀。" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
   <style>
     :root {
       --bg: #f6f5f1;
@@ -18,8 +19,8 @@
       --accent-hover: #a5181d;
       --accent-soft: rgba(196, 30, 36, 0.1);
       --accent-fg: #ffffff;
-      --blue-tag: #1d4ed8;
-      --blue-soft: rgba(29, 78, 216, 0.1);
+      --green: #0f766e;
+      --green-soft: rgba(15, 118, 110, 0.12);
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
       --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.07);
       --radius-lg: 16px;
@@ -40,8 +41,8 @@
       --accent-hover: #f05a5f;
       --accent-soft: rgba(229, 72, 77, 0.16);
       --accent-fg: #ffffff;
-      --blue-tag: #60a5fa;
-      --blue-soft: rgba(96, 165, 250, 0.16);
+      --green: #2dd4bf;
+      --green-soft: rgba(45, 212, 191, 0.14);
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
       --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
@@ -57,11 +58,7 @@
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
-
-    button, input, textarea, select {
-      font-family: inherit;
-      color: inherit;
-    }
+    button, input, textarea, select { font-family: inherit; color: inherit; }
 
     /* Header */
     .topbar {
@@ -84,114 +81,58 @@
     }
     .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .brand-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      background: var(--accent);
-      color: var(--accent-fg);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 13px;
-      flex-shrink: 0;
+      width: 34px; height: 34px; border-radius: 9px;
+      background: var(--accent); color: var(--accent-fg);
+      display: grid; place-items: center; font-weight: 800; font-size: 13px; flex-shrink: 0;
     }
-    .brand-title {
-      font-weight: 700;
-      font-size: 15px;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .brand-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    @media (max-width: 700px) { .brand-sub { display: none; } }
+    .brand-title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 720px) { .brand-sub { display: none; } }
 
     .nav-group { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
     .nav-btn {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text-muted);
-      padding: 6px 11px;
-      border-radius: var(--radius-sm);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      border: 1px solid transparent; background: transparent; color: var(--text-muted);
+      padding: 6px 11px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
       transition: all 140ms ease;
     }
     .nav-btn:hover { background: var(--surface-subtle); color: var(--text); }
     .nav-btn.active { background: var(--accent); color: var(--accent-fg); }
     .badge-count {
-      font-size: 11px;
-      font-family: var(--font-mono);
-      padding: 1px 6px;
-      border-radius: 99px;
-      background: var(--surface-subtle);
-      color: var(--text);
+      font-size: 11px; font-family: var(--font-mono); padding: 1px 6px; border-radius: 99px;
+      background: var(--surface-subtle); color: var(--text);
     }
     .nav-btn.active .badge-count { background: rgba(255, 255, 255, 0.22); color: #fff; }
 
     .container { max-width: 1440px; margin: 0 auto; padding: 16px; }
     .hidden { display: none !important; }
 
-    /* Video Selector Panel */
+    /* Feed Selector */
     .feed-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 12px 14px;
-      box-shadow: var(--shadow-sm);
-      margin-bottom: 16px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 12px 14px;
+      box-shadow: var(--shadow-sm); margin-bottom: 16px;
     }
     .feed-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px; margin-bottom: 10px;
     }
     .channel-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .pill {
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text-muted);
-      padding: 5px 11px;
-      border-radius: 99px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text-muted);
+      padding: 5px 11px; border-radius: 99px; font-size: 12px; font-weight: 600; cursor: pointer;
       transition: all 140ms ease;
     }
     .pill:hover { border-color: var(--text-muted); color: var(--text); }
     .pill.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 
     .video-strip {
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding-bottom: 6px;
-      scroll-snap-type: x proximity;
+      display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity;
     }
     .video-card {
-      flex: 0 0 250px;
-      scroll-snap-align: start;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      border-radius: 12px;
-      overflow: hidden;
-      cursor: pointer;
-      text-align: left;
-      padding: 0;
+      flex: 0 0 250px; scroll-snap-align: start;
+      border: 1px solid var(--border); background: var(--bg);
+      border-radius: 12px; overflow: hidden; cursor: pointer; text-align: left; padding: 0;
       transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
     }
     .video-card:hover { border-color: var(--text-muted); transform: translateY(-1px); }
@@ -201,13 +142,13 @@
     .thumb-tag {
       position: absolute; left: 7px; top: 7px;
       font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
-      background: rgba(15, 18, 24, 0.84); color: #fff;
+      background: rgba(15, 18, 24, 0.84); color: #fff; border-left: 3px solid var(--accent);
     }
-    .thumb-tag.ann { border-left: 3px solid #ef4444; }
-    .thumb-tag.tbs { border-left: 3px solid #2563eb; }
-    .thumb-tag.asahi { border-left: 3px solid #3b82f6; }
-    .thumb-tag.local { border-left: 3px solid #10b981; }
-    .thumb-count {
+    .thumb-tag.cat-経済 { border-left-color: #f59e0b; }
+    .thumb-tag.cat-政治 { border-left-color: #ef4444; }
+    .thumb-tag.cat-国際 { border-left-color: #3b82f6; }
+    .thumb-tag.cat-社会 { border-left-color: #10b981; }
+    .thumb-dur {
       position: absolute; right: 7px; bottom: 7px;
       font-size: 11px; font-family: var(--font-mono); padding: 2px 6px; border-radius: 5px;
       background: rgba(0, 0, 0, 0.78); color: #f8fafc;
@@ -218,10 +159,7 @@
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
       overflow: hidden; min-height: 36px;
     }
-    .card-meta {
-      margin-top: 5px; font-size: 11px; color: var(--text-muted);
-      display: flex; justify-content: space-between;
-    }
+    .card-meta { margin-top: 5px; font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between; }
 
     /* Studio Grid */
     .studio-grid {
@@ -233,68 +171,59 @@
     @media (max-width: 1080px) { .studio-grid { grid-template-columns: 1fr; } }
 
     .player-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-      box-shadow: var(--shadow-md);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-md);
     }
     .cinema-stage {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #0b0d12;
-      overflow: hidden;
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      background: #080a0f; overflow: hidden;
     }
-    .cinema-stage:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; }
-    #yt-player-mount, #yt-player-mount iframe, #local-video {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      display: block;
+    .cinema-stage:fullscreen {
+      aspect-ratio: auto; width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
     }
-    #local-video { object-fit: contain; background: #000; }
+    #news-video {
+      width: 100%; height: 100%; object-fit: contain; display: block; background: #000;
+    }
 
-    /* Embed error fallback banner */
-    .embed-error {
-      position: absolute; inset: 0; z-index: 20;
-      background: rgba(12, 15, 22, 0.92);
-      color: #f8fafc;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 10px; padding: 24px; text-align: center;
+    /* Click-to-play big button when paused */
+    .center-play {
+      position: absolute; inset: 0; z-index: 10;
+      display: grid; place-items: center;
+      background: rgba(0, 0, 0, 0.22); border: none; cursor: pointer;
+      transition: opacity 160ms ease;
+    }
+    .center-play.playing { opacity: 0; pointer-events: none; }
+    .center-play-circle {
+      width: 64px; height: 64px; border-radius: 999px;
+      background: rgba(15, 18, 25, 0.78); color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      display: grid; place-items: center; font-size: 24px; padding-left: 4px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
 
     /* On-Video Bilingual Subtitle Overlay */
     .overlay-wrap {
-      position: absolute;
-      left: 14px; right: 14px; bottom: 50px;
-      z-index: 15;
-      display: flex; justify-content: center;
-      pointer-events: none;
+      position: absolute; left: 14px; right: 14px; bottom: 18px;
+      z-index: 15; display: flex; justify-content: center; pointer-events: none;
     }
     .overlay-pill {
-      pointer-events: auto;
-      max-width: 94%;
-      background: rgba(11, 14, 20, 0.84);
-      backdrop-filter: blur(6px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 12px;
-      padding: 10px 18px;
-      text-align: center;
-      color: #f8fafc;
+      pointer-events: auto; max-width: 94%;
+      background: rgba(10, 13, 20, 0.84); backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 12px;
+      padding: 10px 18px; text-align: center; color: #f8fafc;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+      transition: opacity 120ms ease;
     }
     .overlay-pill .sub-zh { color: #fde68a; margin-top: 4px; }
-    .overlay-pill ruby rt { color: rgba(255, 255, 255, 0.85); }
+    .overlay-pill ruby rt { color: rgba(255, 255, 255, 0.86); }
 
-    /* Below-Video Dedicated Subtitle Dock */
+    /* Dedicated Below-Video Subtitle Dock (default ON below video so TV telops are NEVER covered!) */
     .subtitle-dock {
-      padding: 16px 20px;
-      background: var(--bg);
+      padding: 16px 20px; background: var(--bg);
       border-bottom: 1px solid var(--border-subtle);
-      text-align: center;
-      min-height: 92px;
+      text-align: center; min-height: 98px;
       display: flex; flex-direction: column; justify-content: center; gap: 6px;
     }
     .subtitle-dock .sub-zh { color: var(--text-muted); }
@@ -311,19 +240,18 @@
     .sub-lg .sub-jp { font-size: 22px; font-weight: 700; }
     .sub-lg .sub-zh { font-size: 17px; }
     @media (max-width: 640px) {
-      .overlay-wrap { bottom: 44px; left: 8px; right: 8px; }
       .sub-md .sub-jp { font-size: 15px; }
       .sub-md .sub-zh { font-size: 13px; }
       .sub-lg .sub-jp { font-size: 18px; }
       .sub-lg .sub-zh { font-size: 14px; }
     }
 
-    /* Controls */
+    /* Controls Deck */
     .controls-deck { padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 11px; }
     .timeline-row { display: flex; align-items: center; gap: 10px; }
     .time-mono {
       font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);
-      font-variant-numeric: tabular-nums; min-width: 40px;
+      font-variant-numeric: tabular-nums; min-width: 42px;
     }
     .timeline-range { flex: 1; accent-color: var(--accent); cursor: pointer; }
     .control-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -331,10 +259,8 @@
     .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .btn {
       border: 1px solid var(--border); background: var(--surface); color: var(--text);
-      padding: 6px 11px; border-radius: var(--radius-sm);
-      font-size: 12px; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 5px;
-      transition: all 130ms ease;
+      padding: 6px 11px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 130ms ease;
     }
     .btn:hover { background: var(--surface-subtle); }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); padding: 7px 14px; }
@@ -344,7 +270,7 @@
     .btn-sm { padding: 4px 8px; font-size: 12px; }
     .label-muted { font-size: 12px; color: var(--text-muted); font-weight: 600; }
 
-    /* Info Box */
+    /* Info Card */
     .info-card {
       margin-top: 12px; background: var(--surface); border: 1px solid var(--border);
       border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-sm);
@@ -352,7 +278,7 @@
     .info-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 6px; }
     .tag { padding: 2px 8px; border-radius: 6px; font-weight: 600; background: var(--surface-subtle); }
     .tag.accent { background: var(--accent-soft); color: var(--accent); }
-    .tag.blue { background: var(--blue-soft); color: var(--blue-tag); }
+    .tag.green { background: var(--green-soft); color: var(--green); }
     .info-title-jp { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.9; }
     .info-title-zh { margin: 4px 0 0; font-size: 14px; color: var(--text-muted); }
     .link-ext { color: var(--accent); text-decoration: none; font-weight: 600; }
@@ -383,7 +309,6 @@
     }
     .cue-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; font-size: 11px; }
     .cue-time { font-family: var(--font-mono); padding: 1px 6px; border-radius: 5px; background: var(--surface-subtle); font-weight: 600; }
-    .cue-speaker { font-size: 11px; font-weight: 700; color: var(--accent); }
     .cue-actions { display: flex; align-items: center; gap: 4px; }
     .mini-link {
       border: none; background: transparent; color: var(--text-muted);
@@ -412,7 +337,6 @@
       border-radius: var(--radius-sm); padding: 9px 12px; font-size: 13px; outline: none;
     }
     .input:focus, .textarea:focus { border-color: var(--accent); }
-    .textarea { line-height: 1.65; resize: vertical; }
     .saved-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin-top: 14px; }
     .saved-card {
       border: 1px solid var(--border); background: var(--bg);
@@ -426,57 +350,51 @@
       <div class="brand">
         <div class="brand-mark">ONE</div>
         <div style="min-width:0">
-          <div class="brand-title">朝日・ANN 公開新聞雙語影片學習器</div>
-          <div class="brand-sub">站內直播不導外 × 嚴選主播原稿直報（ANN テレ朝・TBS NEWS）× 可開關中日雙語字幕</div>
+          <div class="brand-title">朝日・テレ朝NEWS 雙語新聞影片器</div>
+          <div class="brand-sub">原生 HLS 電視新聞直播 × Whisper 語音實測毫秒級字幕 × 中日雙語自由開關</div>
         </div>
       </div>
 
       <nav class="nav-group">
         <button class="nav-btn active" data-tab="player">新聞影片室</button>
-        <button class="nav-btn" data-tab="custom">自訂影片／MP4</button>
+        <button class="nav-btn" data-tab="custom">載入本機 MP4</button>
         <button class="nav-btn" data-tab="saved">
           收藏句庫 <span id="saved-count" class="badge-count">0</span>
         </button>
-        <button id="btn-theme" class="btn btn-sm" title="切換深色／淺色">深色</button>
+        <button id="btn-theme" class="btn btn-sm">深色</button>
       </nav>
     </div>
   </header>
 
   <main class="container">
-    <!-- ==================== TAB 1: LIVE YOUTUBE NEWS STUDIO ==================== -->
+    <!-- ==================== TAB 1: TV ASAHI HLS + WHISPER STUDIO ==================== -->
     <section id="tab-player">
       <div class="feed-panel">
         <div class="feed-header">
           <div class="channel-pills">
-            <button class="pill active" data-channel="all">全部主播直報</button>
-            <button class="pill" data-channel="ann">ANNnewsCH（電視朝日）</button>
-            <button class="pill" data-channel="tbs">TBS NEWS DIG</button>
+            <button class="pill active" data-cat="all">全部新聞</button>
+            <button class="pill" data-cat="経済">経済</button>
+            <button class="pill" data-cat="政治">政治</button>
+            <button class="pill" data-cat="国際">国際</button>
+            <button class="pill" data-cat="社会">社会</button>
           </div>
           <div class="btn-group">
-            <span id="feed-status" class="label-muted">正在載入每日雙語新聞清單…</span>
-            <button id="btn-quick-mp4" class="btn btn-sm">載入本機 MP4</button>
-            <input id="quick-mp4-input" type="file" accept="video/*" class="hidden" />
+            <span id="feed-status" class="label-muted">正在載入 Whisper 實測對齊新聞影片…</span>
           </div>
         </div>
         <div id="video-strip" class="video-strip"></div>
       </div>
 
       <div id="studio-root" class="studio-grid">
-        <!-- LEFT: Real 16:9 In-App YouTube Player + Toggleable Bilingual Subtitles -->
+        <!-- LEFT: Native HTML5 <video> + HLS.js + Exact Whisper Bilingual Subtitles -->
         <div>
           <div class="player-card">
             <div id="cinema-stage" class="cinema-stage">
-              <div id="yt-player-mount"></div>
-              <video id="local-video" class="hidden" playsinline></video>
+              <video id="news-video" playsinline crossorigin="anonymous"></video>
 
-              <!-- Graceful Embed Restriction Fallback -->
-              <div id="embed-error" class="embed-error hidden">
-                <div style="font-size:15px;font-weight:700">此影片的發布者限制站外內嵌播放</div>
-                <div style="font-size:13px;color:#cbd5e1;max-width:440px">
-                  請切換上方其他 ANN / 朝日新聞影片（多數皆支援站內直接播放），或點下方於新分頁對照觀看。
-                </div>
-                <a id="embed-error-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="text-decoration:none">於 YouTube 開啟此影片 ↗</a>
-              </div>
+              <button id="btn-center-play" class="center-play" aria-label="播放影片">
+                <span class="center-play-circle">▶</span>
+              </button>
 
               <!-- ON-VIDEO BILINGUAL SUBTITLE OVERLAY -->
               <div id="overlay-wrap" class="overlay-wrap sub-md">
@@ -487,7 +405,7 @@
               </div>
             </div>
 
-            <!-- BELOW-VIDEO DEDICATED SUBTITLE DOCK -->
+            <!-- BELOW-VIDEO SUBTITLE DOCK (Clean NHK ONE style, avoids covering Japanese TV telops!) -->
             <div id="subtitle-dock" class="subtitle-dock sub-md hidden">
               <div id="dock-jp" class="sub-jp jp-reading"></div>
               <div id="dock-zh" class="sub-zh"></div>
@@ -498,7 +416,7 @@
             <div class="controls-deck">
               <div class="timeline-row">
                 <span id="time-cur" class="time-mono">00:00</span>
-                <input id="time-slider" class="timeline-range" type="range" min="0" max="100" step="0.2" value="0" />
+                <input id="time-slider" class="timeline-range" type="range" min="0" max="100" step="0.05" value="0" />
                 <span id="time-dur" class="time-mono" style="text-align:right">00:00</span>
               </div>
 
@@ -536,10 +454,6 @@
                   <button class="btn btn-sm size-btn" data-size="sm">小</button>
                   <button class="btn btn-sm size-btn on" data-size="md">中</button>
                   <button class="btn btn-sm size-btn" data-size="lg">大</button>
-                  <span class="label-muted" style="margin-left:6px">微調</span>
-                  <button id="btn-offset-minus" class="btn btn-sm" title="字幕提前 1 秒">-1s</button>
-                  <span id="offset-readout" class="time-mono" style="min-width:30px;text-align:center">0s</span>
-                  <button id="btn-offset-plus" class="btn btn-sm" title="字幕延後 1 秒">+1s</button>
                 </div>
               </div>
             </div>
@@ -547,68 +461,54 @@
 
           <div class="info-card">
             <div class="info-badges">
-              <span id="info-channel" class="tag accent">ANNnewsCH</span>
-              <span id="info-translator" class="tag blue">繁中自動翻譯 + pykakasi</span>
+              <span id="info-channel" class="tag accent">テレ朝NEWS</span>
+              <span id="info-sync" class="tag green">✓ Whisper 語音實測精準時間軸</span>
               <span id="info-date" class="label-muted"></span>
-              <a id="info-yt-link" class="link-ext" href="#" target="_blank" rel="noopener noreferrer">YouTube 原片 ↗</a>
-              <a id="info-asahi-link" class="link-ext hidden" href="#" target="_blank" rel="noopener noreferrer">朝日新聞原文 ↗</a>
-              <button id="btn-export-vtt" class="btn btn-sm" style="margin-left:auto">匯出雙語 .vtt</button>
+              <a id="info-article" class="link-ext hidden" href="#" target="_blank" rel="noopener noreferrer">テレ朝NEWS 原文 ↗</a>
+              <button id="btn-export-vtt" class="btn btn-sm" style="margin-left:auto">匯出精準雙語 .vtt</button>
             </div>
             <h1 id="info-title-jp" class="info-title-jp jp-reading">載入中…</h1>
             <p id="info-title-zh" class="info-title-zh"></p>
           </div>
         </div>
 
-        <!-- RIGHT: Synced Timestamped Bilingual Transcript -->
+        <!-- RIGHT: Exact Whisper Timestamped Bilingual Transcript -->
         <aside class="transcript-card">
           <div class="transcript-head">
             <div>
-              <div style="font-weight:700;font-size:14px">對照雙語逐字稿</div>
-              <div id="transcript-meta" class="label-muted" style="font-weight:400">點擊句子跳轉 · 可對齊目前秒數</div>
+              <div style="font-weight:700;font-size:14px">語音實測雙語逐字稿</div>
+              <div id="transcript-meta" class="label-muted" style="font-weight:400">點擊任意句子瞬間跳轉至精準發音秒數</div>
             </div>
             <button id="toggle-autoscroll" class="btn btn-sm on">自動捲動</button>
           </div>
           <div id="transcript-list" class="transcript-list">
-            <div class="loading-box">正在載入雙語字幕資料…</div>
+            <div class="loading-box">正在載入新聞與雙語字幕…</div>
           </div>
           <div class="transcript-foot">
-            快捷鍵：Space 播放 · J 日文 · C 中文 · F 振假名 · R 循環 · ←/→ 上下句
+            快捷鍵：Space 播放/暫停 · J 日文 · C 中文 · F 振假名 · R 單句循環 · ←/→ 上下句
           </div>
         </aside>
       </div>
     </section>
 
-    <!-- ==================== TAB 2: CUSTOM YOUTUBE OR LOCAL MP4 ==================== -->
+    <!-- ==================== TAB 2: LOCAL MP4 / CUSTOM HLS + SRT ==================== -->
     <section id="tab-custom" class="hidden">
       <div class="panel-centered">
-        <h2 style="margin:0 0 6px;font-size:18px">載入自訂 YouTube 新聞影片或本機 MP4（NHK／朝日）</h2>
+        <h2 style="margin:0 0 6px;font-size:18px">載入本機新聞影片（MP4）或自訂雙語 SRT/VTT</h2>
         <p style="margin:0 0 18px;color:var(--text-muted);font-size:13px">
-          貼上任意 YouTube 新聞影片網址（或選擇本機 <code>.mp4</code> 影片檔），並搭配雙語 <code>.srt / .vtt</code> 字幕或「<code>日文 | 中文</code>」逐行文字，即可直接在站內套用開關雙語字幕播放。
+          除了每日自動擷取與 Whisper 轉錄的テレ朝NEWS 新聞影片，你也可以隨時載入自己的 NHK／朝日 <code>.mp4</code> 影片檔與 <code>.srt / .vtt</code> 雙語字幕在本機播放。
         </p>
-
         <div class="field">
-          <label for="custom-yt-url">方式 A：貼上 YouTube 影片網址或 ID</label>
-          <input id="custom-yt-url" class="input" type="text" placeholder="例：https://www.youtube.com/watch?v=LtH7UkD82m4" />
-        </div>
-
-        <div class="field">
-          <label for="custom-mp4">方式 B：或選擇本機新聞影片檔（MP4 / WebM / MOV）</label>
+          <label for="custom-mp4">1. 選擇本機影片檔（MP4 / WebM / MOV）</label>
           <input id="custom-mp4" class="input" type="file" accept="video/*" />
         </div>
-
         <div class="field">
-          <label for="custom-srt">載入雙語 SRT / VTT 字幕檔（選填）</label>
+          <label for="custom-srt">2. 選擇雙語 SRT / VTT 字幕檔（選填）</label>
           <input id="custom-srt" class="input" type="file" accept=".srt,.vtt,.txt" />
         </div>
-
-        <div class="field">
-          <label for="custom-text">或直接貼上 SRT / VTT 字幕或雙語對照（每行格式：<code>日文句子 | 繁體中文</code>）</label>
-          <textarea id="custom-text" class="textarea" rows="6" placeholder="JRの窓口で販売される切符がQRを使ったものになります。 | 未來JR窗口販售的車票將改採QR Code。"></textarea>
-        </div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <span id="custom-status" class="label-muted"></span>
-          <button id="btn-custom-launch" class="btn btn-primary">載入至播放器開始觀看</button>
+          <button id="btn-custom-launch" class="btn btn-primary">載入至播放器觀看</button>
         </div>
       </div>
     </section>
@@ -619,7 +519,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <div>
             <h2 style="margin:0 0 4px;font-size:18px">我的新聞日語收藏句庫</h2>
-            <p style="margin:0;color:var(--text-muted);font-size:13px">觀看影片時點選任意句子右上角的「☆ 收藏」，可累積個人新聞例句複習本。</p>
+            <p style="margin:0;color:var(--text-muted);font-size:13px">觀看新聞時點擊任意句子的「☆ 收藏」，可累積個人精聽例句本。</p>
           </div>
           <button id="btn-clear-saved" class="btn btn-sm">清空全部</button>
         </div>
@@ -629,36 +529,32 @@
   </main>
 
   <script>
-    const SAVED_KEY = 'asahi_one_pages_saved_v1';
+    const SAVED_KEY = 'asahi_one_whisper_saved_v4';
+    const videoEl = document.getElementById('news-video');
+    let hlsInstance = null;
 
     let state = {
       activeTab: 'player',
-      channelFilter: 'all',
+      catFilter: 'all',
       videos: [],
       currentVideo: null,
-      playerMode: 'youtube', // 'youtube' | 'local'
       cues: [],
-      activeCueIdx: 0,
+      activeCueIdx: -1, // -1 during silent gaps!
+      lastHighlightIdx: 0,
       duration: 60,
-      currentTime: 0,
-      timingOffset: 0,
       isPlaying: false,
       rate: 1,
       loopCue: false,
       showJp: true,
       showZh: true,
       showFurigana: true,
-      captionPos: 'overlay',
+      captionPos: 'overlay', // 'overlay' | 'below'
       subSize: 'md',
       autoScroll: true,
       peeked: {},
-      userSnapped: false,
       savedSentences: [],
-      ytReady: false,
-      ytPlayer: null,
-      pendingVideoId: null,
       pendingLocalFile: null,
-      pendingSrtRaw: ''
+      pendingLocalCues: []
     };
 
     try {
@@ -686,229 +582,147 @@
       const s = Math.max(0, Math.floor(sec || 0));
       return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
+    function formatTimeDec(sec) {
+      const m = Math.floor((sec || 0) / 60);
+      const r = (sec || 0) % 60;
+      return `${String(m).padStart(2, '0')}:${r < 10 ? '0' : ''}${r.toFixed(1)}`;
+    }
     function formatVtt(sec) {
-      const clamped = Math.max(0, sec);
-      const ms = Math.round((clamped % 1) * 1000);
-      const tot = Math.floor(clamped);
+      const c = Math.max(0, sec);
+      const ms = Math.round((c % 1) * 1000);
+      const tot = Math.floor(c);
       return `${String(Math.floor(tot / 3600)).padStart(2, '0')}:${String(Math.floor((tot % 3600) / 60)).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
     }
-    function extractYouTubeId(input = '') {
-      const t = input.trim();
-      if (/^[a-zA-Z0-9_-]{11}$/.test(t)) return t;
-      try {
-        const u = new URL(t);
-        if (u.hostname.includes('youtu.be')) return u.pathname.slice(1).split('/')[0];
-        if (u.searchParams.get('v')) return u.searchParams.get('v');
-        const m = u.pathname.match(/\/(shorts|embed|live)\/([a-zA-Z0-9_-]{11})/);
-        if (m) return m[2];
-      } catch {}
-      return '';
-    }
 
-    function distributeTimestamps(cues, totalDuration, startIdx = 0, startSec = 1.0) {
-      if (!cues.length) return cues;
-      const safeDur = Math.max(15, totalDuration || 60);
-      const endMargin = Math.min(2.5, safeDur * 0.05);
-      const slice = cues.slice(startIdx);
-      // Weight each Japanese news sentence by spoken length + natural pause (longer for interview quotes)
-      const weights = slice.map((c) => {
-        const chars = Math.max(10, (c.jpPlain || '').replace(/[「」『』、。・\s]/g, '').length);
-        const quoteBonus = c.speaker ? 6 : 2;
-        return chars + quoteBonus;
-      });
-      const totalW = weights.reduce((a, b) => a + b, 0);
-      const usable = Math.max(5, safeDur - startSec - endMargin);
-      let cursor = startSec;
-      for (let i = 0; i < slice.length; i++) {
-        const span = (weights[i] / totalW) * usable;
-        slice[i].start = Number(cursor.toFixed(2));
-        cursor += span;
-        slice[i].end = Number(cursor.toFixed(2));
-      }
-      return cues;
-    }
-
-    function parseCustomSubtitles(raw = '') {
+    function parseSrtOrVtt(raw = '') {
       const text = raw.replace(/\r\n/g, '\n').replace(/^\uFEFF/, '').trim();
-      if (!text) return [];
-      if (text.includes('-->')) {
-        const toSec = (ts) => {
-          const p = ts.trim().replace(',', '.').split(':').map(Number);
-          return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : Number(p[0]) || 0;
-        };
-        const out = [];
-        for (const b of text.replace(/^WEBVTT[^\n]*\n*/i, '').split(/\n{2,}/)) {
-          const lines = b.split('\n').map((l) => l.trim()).filter(Boolean);
-          const ti = lines.findIndex((l) => l.includes('-->'));
-          if (ti < 0) continue;
-          const [st, en] = lines[ti].split('-->').map((x) => x.trim().split(' ')[0]);
-          const body = lines.slice(ti + 1).map((l) => l.replace(/<[^>]+>/g, '').trim()).filter(Boolean);
-          if (!body.length) continue;
-          out.push({
-            id: out.length,
-            speaker: '',
-            jpPlain: body[0],
-            jpRuby: body[0],
-            zh: body.slice(1).join(' '),
-            start: toSec(st),
-            end: Math.max(toSec(st) + 1.2, toSec(en)),
-            exactTimestamps: true
-          });
-        }
-        return out;
+      if (!text.includes('-->')) return [];
+      const toSec = (ts) => {
+        const p = ts.trim().replace(',', '.').split(':').map(Number);
+        return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : Number(p[0]) || 0;
+      };
+      const out = [];
+      for (const b of text.replace(/^WEBVTT[^\n]*\n*/i, '').split(/\n{2,}/)) {
+        const lines = b.split('\n').map((l) => l.trim()).filter(Boolean);
+        const ti = lines.findIndex((l) => l.includes('-->'));
+        if (ti < 0) continue;
+        const [st, en] = lines[ti].split('-->').map((x) => x.trim().split(' ')[0]);
+        const body = lines.slice(ti + 1).map((l) => l.replace(/<[^>]+>/g, '').trim()).filter(Boolean);
+        if (!body.length) continue;
+        out.push({ id: out.length, start: toSec(st), end: Math.max(toSec(st) + 0.5, toSec(en)), jpPlain: body[0], jpRuby: body[0], zh: body.slice(1).join(' ') });
       }
-      return text
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .map((line, i) => {
-          const [jp, zh = ''] = line.split('|').map((x) => x.trim());
-          return { id: i, speaker: '', jpPlain: jp, jpRuby: jp, zh, start: i * 5, end: (i + 1) * 5, exactTimestamps: false };
-        });
+      return out;
     }
 
     // =========================================================================
-    // Real In-App YouTube IFrame Player API + Local MP4 Element
+    // Native HTML5 <video> + HLS.js Playback Engine
     // =========================================================================
-    const localVideoEl = document.getElementById('local-video');
-    const ytMountEl = document.getElementById('yt-player-mount');
-
-    const ytTag = document.createElement('script');
-    ytTag.src = 'https://www.youtube.com/iframe_api';
-    document.head.appendChild(ytTag);
-
-    window.onYouTubeIframeAPIReady = function () {
-      state.ytReady = true;
-      if (state.pendingVideoId && state.playerMode === 'youtube') {
-        mountYouTube(state.pendingVideoId);
+    function attachVideoSource(v) {
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
       }
-    };
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
+      videoEl.poster = v.thumbnail || '';
 
-    function mountYouTube(videoId) {
-      state.pendingVideoId = videoId;
-      document.getElementById('embed-error').classList.add('hidden');
-      if (!state.ytReady || !window.YT || !window.YT.Player) return;
-
-      if (state.ytPlayer && typeof state.ytPlayer.loadVideoById === 'function') {
-        state.ytPlayer.loadVideoById({ videoId, startSeconds: 0 });
+      if (v.isLocalVideo && v.localUrl) {
+        videoEl.src = v.localUrl;
+        videoEl.playbackRate = state.rate;
         return;
       }
 
-      const playerVars = {
-        rel: 0,
-        modestbranding: 1,
-        playsinline: 1,
-        cc_load_policy: 0,
-        hl: 'ja'
-      };
-      if (window.location.origin && window.location.origin.startsWith('http')) {
-        playerVars.origin = window.location.origin;
-      }
+      const srcUrl = v.hlsUrl;
+      if (!srcUrl) return;
 
-      state.ytPlayer = new YT.Player('yt-player-mount', {
-        videoId,
-        playerVars,
-        events: {
-          onReady: (ev) => {
-            const d = ev.target.getDuration();
-            if (d && d > 5) {
-              state.duration = d;
-              if (state.cues.length && !state.cues[0].exactTimestamps && !state.userSnapped) {
-                distributeTimestamps(state.cues, d, 0, Math.min(1.2, d * 0.02));
-                renderTranscript();
-              }
-              updateTimeUI();
-            }
-          },
-          onStateChange: (ev) => {
-            state.isPlaying = ev.data === YT.PlayerState.PLAYING;
-            updatePlayBtn();
-            const d = ev.target.getDuration();
-            if (d && d > 5 && Math.abs(d - state.duration) > 1.5) {
-              state.duration = d;
-              if (state.cues.length && !state.cues[0].exactTimestamps && !state.userSnapped) {
-                distributeTimestamps(state.cues, d, 0, Math.min(1.2, d * 0.02));
-                renderTranscript();
-              }
-            }
-          },
-          onError: () => {
-            document.getElementById('embed-error-link').href = `https://www.youtube.com/watch?v=${videoId}`;
-            document.getElementById('embed-error').classList.remove('hidden');
-          }
-        }
-      });
+      if (window.Hls && window.Hls.isSupported()) {
+        hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: false });
+        hlsInstance.loadSource(srcUrl);
+        hlsInstance.attachMedia(videoEl);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+          videoEl.playbackRate = state.rate;
+        });
+      } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+        videoEl.src = srcUrl;
+        videoEl.playbackRate = state.rate;
+      }
     }
 
-    localVideoEl.addEventListener('loadedmetadata', () => {
-      if (isFinite(localVideoEl.duration) && localVideoEl.duration > 0) {
-        state.duration = localVideoEl.duration;
-        if (state.cues.length && !state.cues[0].exactTimestamps) {
-          distributeTimestamps(state.cues, state.duration, 0, 0.5);
-          renderTranscript();
-        }
-        updateTimeUI();
-      }
-    });
-    localVideoEl.addEventListener('play', () => { state.isPlaying = true; updatePlayBtn(); });
-    localVideoEl.addEventListener('pause', () => { state.isPlaying = false; updatePlayBtn(); });
+    // High-precision subtitle sync loop
+    function syncSubtitleToVideoTime() {
+      const t = videoEl.currentTime || 0;
+      const d = isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : state.duration;
+      state.duration = d;
 
-    function getCurrentPlaybackTime() {
-      if (state.playerMode === 'local') return localVideoEl.currentTime || 0;
-      if (state.ytPlayer && typeof state.ytPlayer.getCurrentTime === 'function') return state.ytPlayer.getCurrentTime() || 0;
-      return 0;
-    }
-
-    function seekPlayer(sec, autoPlay = false) {
-      const clamped = Math.max(0, Math.min(sec, state.duration));
-      if (state.playerMode === 'local') {
-        localVideoEl.currentTime = clamped;
-        if (autoPlay) localVideoEl.play().catch(() => {});
-      } else if (state.ytPlayer && typeof state.ytPlayer.seekTo === 'function') {
-        state.ytPlayer.seekTo(clamped, true);
-        if (autoPlay) state.ytPlayer.playVideo();
-      }
-      state.currentTime = clamped;
-      updateTimeUI();
-    }
-
-    // Sync loop (120ms)
-    setInterval(() => {
-      const t = getCurrentPlaybackTime();
-      if (state.playerMode === 'youtube' && state.ytPlayer && typeof state.ytPlayer.getDuration === 'function') {
-        const d = state.ytPlayer.getDuration();
-        if (d > 5) state.duration = d;
-      }
-      state.currentTime = t;
-      updateTimeUI();
+      document.getElementById('time-cur').textContent = formatTime(t);
+      document.getElementById('time-dur').textContent = formatTime(d);
+      const sl = document.getElementById('time-slider');
+      sl.max = Math.max(1, d);
+      sl.value = t;
 
       if (!state.cues.length) return;
-      const eff = t - state.timingOffset;
 
-      if (state.isPlaying && state.loopCue && state.cues[state.activeCueIdx]) {
-        const cur = state.cues[state.activeCueIdx];
-        if (eff >= cur.end - 0.1) {
-          seekPlayer(Math.max(0, cur.start + state.timingOffset), true);
+      // Single-cue shadowing loop
+      if (state.isPlaying && state.loopCue && state.lastHighlightIdx >= 0 && state.cues[state.lastHighlightIdx]) {
+        const lc = state.cues[state.lastHighlightIdx];
+        if (t >= lc.end - 0.05) {
+          videoEl.currentTime = lc.start;
           return;
         }
       }
 
-      let idx = -1;
+      // Exact millisecond window lookup (respects silent gaps between spoken segments!)
+      let found = -1;
       for (let i = 0; i < state.cues.length; i++) {
-        if (eff >= state.cues[i].start && eff < state.cues[i].end) { idx = i; break; }
+        if (t >= state.cues[i].start - 0.08 && t <= state.cues[i].end + 0.12) {
+          found = i;
+          break;
+        }
       }
-      if (idx === -1 && eff >= state.cues[state.cues.length - 1].start) idx = state.cues.length - 1;
-      if (idx === -1) idx = 0;
 
-      if (idx !== state.activeCueIdx) {
-        state.activeCueIdx = idx;
+      if (found !== state.activeCueIdx) {
+        state.activeCueIdx = found;
+        if (found >= 0) state.lastHighlightIdx = found;
         renderCaption();
         highlightActiveCue(state.autoScroll);
       }
-    }, 120);
+    }
+
+    let rafId = null;
+    function rafLoop() {
+      syncSubtitleToVideoTime();
+      if (state.isPlaying) rafId = requestAnimationFrame(rafLoop);
+      else rafId = null;
+    }
+
+    videoEl.addEventListener('play', () => {
+      state.isPlaying = true;
+      videoEl.playbackRate = state.rate;
+      updatePlayUI();
+      if (!rafId) rafId = requestAnimationFrame(rafLoop);
+    });
+    videoEl.addEventListener('pause', () => {
+      state.isPlaying = false;
+      updatePlayUI();
+    });
+    videoEl.addEventListener('ended', () => {
+      state.isPlaying = false;
+      updatePlayUI();
+    });
+    videoEl.addEventListener('timeupdate', syncSubtitleToVideoTime);
+    videoEl.addEventListener('loadedmetadata', () => {
+      if (isFinite(videoEl.duration) && videoEl.duration > 0) {
+        state.duration = videoEl.duration;
+        syncSubtitleToVideoTime();
+      }
+    });
+    videoEl.addEventListener('click', () => {
+      videoEl.paused ? videoEl.play().catch(() => {}) : videoEl.pause();
+    });
 
     // =========================================================================
-    // Data Loading (from ./data/videos.json updated by GitHub Actions)
+    // Load Whisper-Synced Videos JSON
     // =========================================================================
     async function loadDailyVideos() {
       const st = document.getElementById('feed-status');
@@ -917,75 +731,44 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         state.videos = data.videos || [];
-        const dt = data.updatedAt ? new Date(data.updatedAt).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-        st.textContent = `已同步 ${state.videos.length} 支公開新聞影片（更新：${dt}）`;
+        const dt = data.updatedAt
+          ? new Date(data.updatedAt).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+          : '';
+        st.textContent = `已同步 ${state.videos.length} 支 Whisper 語音實測對齊新聞（更新：${dt}）`;
         renderVideoStrip();
         if (state.videos.length && !state.currentVideo) {
-          // Prefer a rich standard-aspect ANN/Asahi report first (skip #shorts for initial hero)
-          const hero = state.videos.find((v) => !v.titleJp.includes('#shorts') && (v.cues || []).length >= 4) || state.videos[0];
-          selectVideo(hero);
+          selectVideo(state.videos[0]);
         }
       } catch (err) {
-        st.textContent = `無法載入每日資料：${err.message}`;
+        st.textContent = `載入失敗：${err.message}`;
       }
     }
 
     function selectVideo(v) {
       state.currentVideo = v;
-      state.timingOffset = 0;
-      state.activeCueIdx = 0;
+      state.cues = v.cues || [];
+      state.activeCueIdx = -1;
+      state.lastHighlightIdx = 0;
+      state.duration = v.duration || 60;
       state.peeked = {};
-      state.userSnapped = false;
-      document.getElementById('offset-readout').textContent = '0s';
-      document.getElementById('embed-error').classList.add('hidden');
 
-      const rawCues = (v.cues || []).map((c, i) => ({
-        id: i,
-        speaker: c.speaker || '',
-        jpPlain: c.jpPlain || '',
-        jpRuby: c.jpRuby || c.jpPlain || '',
-        zh: c.zh || '',
-        start: c.start ?? 0,
-        end: c.end ?? 5,
-        exactTimestamps: !!c.exactTimestamps
-      }));
-
-      const estDur = Math.max(30, rawCues.reduce((a, c) => a + Math.max(4, c.jpPlain.length / 6.2), 0));
-      state.duration = estDur;
-      state.cues = rawCues.length && rawCues[0].exactTimestamps
-        ? rawCues
-        : distributeTimestamps(rawCues, estDur, 0, 1.5);
-
-      if (v.isLocalVideo && v.localUrl) {
-        state.playerMode = 'local';
-        if (state.ytPlayer && typeof state.ytPlayer.pauseVideo === 'function') state.ytPlayer.pauseVideo();
-        ytMountEl.classList.add('hidden');
-        localVideoEl.classList.remove('hidden');
-        localVideoEl.src = v.localUrl;
-        localVideoEl.playbackRate = state.rate;
-      } else {
-        state.playerMode = 'youtube';
-        localVideoEl.pause();
-        localVideoEl.classList.add('hidden');
-        ytMountEl.classList.remove('hidden');
-        mountYouTube(v.videoId);
-      }
-
+      attachVideoSource(v);
       renderVideoStrip();
       renderInfo();
       renderTranscript();
       renderCaption();
       syncControls();
+      syncSubtitleToVideoTime();
     }
 
     // =========================================================================
     // Rendering
     // =========================================================================
     function renderVideoStrip() {
-      const filtered = state.videos.filter((v) => state.channelFilter === 'all' || v.channelKey === state.channelFilter);
+      const filtered = state.videos.filter((v) => state.catFilter === 'all' || v.category === state.catFilter);
       const box = document.getElementById('video-strip');
       if (!filtered.length) {
-        box.innerHTML = `<div class="label-muted" style="padding:12px">此分類目前沒有影片。</div>`;
+        box.innerHTML = `<div class="label-muted" style="padding:12px">此分類目前暫無影片。</div>`;
         return;
       }
       box.innerHTML = filtered
@@ -999,14 +782,14 @@
             <button class="video-card ${active ? 'active' : ''}" data-vid="${escapeHtml(v.videoId)}">
               <div class="thumb-wrap">
                 ${thumbHtml}
-                <span class="thumb-tag ${escapeHtml(v.channelKey || 'local')}">${escapeHtml(v.channelShort || '新聞')}</span>
-                <span class="thumb-count">${(v.cues || []).length} 句雙語</span>
+                <span class="thumb-tag cat-${escapeHtml(v.category || '社会')}">${escapeHtml(v.channelShort || v.category || '新聞')}</span>
+                <span class="thumb-dur">${formatTime(v.duration)} · ${(v.cues || []).length} 句</span>
               </div>
               <div class="card-body">
                 <div class="card-title">${escapeHtml(v.titleJp)}</div>
                 <div class="card-meta">
                   <span>${escapeHtml(dateStr)}</span>
-                  <span>${v.articleUrl ? '附朝日原文' : '官方腳本'}</span>
+                  <span style="color:var(--green);font-weight:600">✓ 實測對齊</span>
                 </div>
               </div>
             </button>
@@ -1025,23 +808,21 @@
     function renderInfo() {
       const v = state.currentVideo;
       if (!v) return;
-      document.getElementById('info-channel').textContent = v.channelName || '新聞影片';
-      document.getElementById('info-translator').textContent = v.translator || '雙語字幕';
+      document.getElementById('info-channel').textContent = v.channelName || 'テレ朝NEWS';
+      document.getElementById('info-sync').textContent = v.isLocalVideo ? '本機影片模式' : '✓ Whisper 語音實測精準時間軸';
       document.getElementById('info-date').textContent = (v.publishedAt || '').slice(0, 16).replace('T', ' ');
-      const ytLink = document.getElementById('info-yt-link');
-      ytLink.classList.toggle('hidden', !!v.isLocalVideo);
-      if (!v.isLocalVideo) ytLink.href = `https://www.youtube.com/watch?v=${v.videoId}`;
-      const asahi = document.getElementById('info-asahi-link');
-      asahi.classList.toggle('hidden', !v.articleUrl);
-      if (v.articleUrl) asahi.href = v.articleUrl;
+      const art = document.getElementById('info-article');
+      art.classList.toggle('hidden', !v.articleUrl);
+      if (v.articleUrl) art.href = v.articleUrl;
       document.getElementById('info-title-jp').innerHTML = renderRubyHtml(v.titleRuby || v.titleJp);
       document.getElementById('info-title-zh').textContent = v.titleZh || '';
     }
 
     function renderCaption() {
-      const cue = state.cues[state.activeCueIdx];
+      const cue = state.activeCueIdx >= 0 ? state.cues[state.activeCueIdx] : null;
       const hasAny = cue && ((state.showJp && cue.jpPlain) || (state.showZh && cue.zh));
 
+      // Overlay pill cleanly hides during silent gaps!
       const pill = document.getElementById('overlay-pill');
       const oj = document.getElementById('overlay-jp');
       const oz = document.getElementById('overlay-zh');
@@ -1053,25 +834,36 @@
         oz.textContent = cue.zh || '';
       }
 
+      // Below-video dock
       const dj = document.getElementById('dock-jp');
       const dz = document.getElementById('dock-zh');
-      document.getElementById('dock-blind').classList.toggle('hidden', !!hasAny);
-      if (cue) {
-        dj.classList.toggle('hidden', !state.showJp);
-        dz.classList.toggle('hidden', !state.showZh || !cue.zh);
-        dj.innerHTML = renderRubyHtml(cue.jpRuby || cue.jpPlain);
-        dz.textContent = cue.zh || '';
+      const blind = document.getElementById('dock-blind');
+      if (!state.showJp && !state.showZh) {
+        dj.classList.add('hidden');
+        dz.classList.add('hidden');
+        blind.classList.remove('hidden');
+      } else {
+        blind.classList.add('hidden');
+        if (cue) {
+          dj.classList.toggle('hidden', !state.showJp);
+          dz.classList.toggle('hidden', !state.showZh || !cue.zh);
+          dj.innerHTML = renderRubyHtml(cue.jpRuby || cue.jpPlain);
+          dz.textContent = cue.zh || '';
+        } else {
+          dj.classList.remove('hidden');
+          dz.classList.add('hidden');
+          dj.innerHTML = `<span class="label-muted" style="font-weight:400">（畫面過場／無旁白）</span>`;
+        }
       }
     }
 
     function renderTranscript() {
       const list = document.getElementById('transcript-list');
-      document.getElementById('transcript-meta').textContent = `共 ${state.cues.length} 句雙語字幕 · 點擊跳轉秒數`;
+      document.getElementById('transcript-meta').textContent = `共 ${state.cues.length} 句實測語音字幕 · 點擊跳轉至精準秒數`;
       if (!state.cues.length) {
         list.innerHTML = `<div class="loading-box">尚無字幕資料</div>`;
         return;
       }
-
       list.innerHTML = state.cues
         .map((c, i) => {
           const active = i === state.activeCueIdx;
@@ -1083,13 +875,9 @@
           return `
             <div class="cue-item ${active ? 'active' : ''}" data-idx="${i}">
               <div class="cue-top">
-                <div style="display:flex;align-items:center;gap:6px">
-                  <span class="cue-time">${formatTime(Math.max(0, c.start + state.timingOffset))}</span>
-                  ${c.speaker ? `<span class="cue-speaker">${escapeHtml(c.speaker)}</span>` : ''}
-                </div>
+                <span class="cue-time">${formatTimeDec(c.start)} – ${formatTimeDec(c.end)}</span>
                 <div class="cue-actions">
                   ${!state.showZh && c.zh ? `<button class="mini-link" data-peek="${i}">${isPeek ? '隱藏中文' : '偷看中文'}</button>` : ''}
-                  <button class="mini-link" data-snap="${i}" title="將這句對齊至影片目前秒數">對齊秒數</button>
                   <button class="mini-link" data-save="${i}">${isSaved ? '★ 已收' : '☆ 收藏'}</button>
                 </div>
               </div>
@@ -1120,22 +908,6 @@
         });
       });
 
-      list.querySelectorAll('[data-snap]').forEach((b) => {
-        b.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const idx = Number(b.dataset.snap);
-          const now = getCurrentPlaybackTime();
-          state.userSnapped = true;
-          state.timingOffset = 0;
-          document.getElementById('offset-readout').textContent = '0s';
-          distributeTimestamps(state.cues, state.duration, idx, Math.max(0, now));
-          if (idx > 0) state.cues[idx - 1].end = Math.max(state.cues[idx - 1].start + 0.5, now);
-          state.activeCueIdx = idx;
-          renderTranscript();
-          renderCaption();
-        });
-      });
-
       list.querySelectorAll('[data-save]').forEach((b) => {
         b.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -1159,16 +931,9 @@
       });
     }
 
-    function updateTimeUI() {
-      document.getElementById('time-cur').textContent = formatTime(state.currentTime);
-      document.getElementById('time-dur').textContent = formatTime(state.duration);
-      const sl = document.getElementById('time-slider');
-      sl.max = Math.max(1, state.duration);
-      sl.value = state.currentTime;
-    }
-
-    function updatePlayBtn() {
+    function updatePlayUI() {
       document.getElementById('btn-play').textContent = state.isPlaying ? '⏸ 暫停' : '▶ 播放';
+      document.getElementById('btn-center-play').classList.toggle('playing', state.isPlaying);
     }
 
     function syncControls() {
@@ -1209,7 +974,9 @@
       if (!state.cues.length) return;
       const clamped = Math.max(0, Math.min(idx, state.cues.length - 1));
       state.activeCueIdx = clamped;
-      seekPlayer(Math.max(0, state.cues[clamped].start + state.timingOffset), true);
+      state.lastHighlightIdx = clamped;
+      videoEl.currentTime = state.cues[clamped].start;
+      videoEl.play().catch(() => {});
       renderCaption();
       highlightActiveCue(true);
     }
@@ -1262,57 +1029,31 @@
       applyTheme();
     });
 
-    document.querySelectorAll('[data-channel]').forEach((pill) => {
+    document.querySelectorAll('[data-cat]').forEach((pill) => {
       pill.addEventListener('click', () => {
-        state.channelFilter = pill.dataset.channel;
-        document.querySelectorAll('[data-channel]').forEach((p) => p.classList.toggle('active', p === pill));
+        state.catFilter = pill.dataset.cat;
+        document.querySelectorAll('[data-cat]').forEach((p) => p.classList.toggle('active', p === pill));
         renderVideoStrip();
       });
     });
 
-    document.getElementById('btn-quick-mp4').addEventListener('click', () => document.getElementById('quick-mp4-input').click());
-    document.getElementById('quick-mp4-input').addEventListener('change', (e) => {
-      const f = e.target.files?.[0];
-      if (!f) return;
-      const cur = state.currentVideo;
-      const localPack = {
-        videoId: 'local-' + Date.now(),
-        channelKey: 'local',
-        channelShort: '本機 MP4',
-        channelName: '本機新聞影片',
-        publishedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-        isLocalVideo: true,
-        localUrl: URL.createObjectURL(f),
-        titleJp: f.name.replace(/\.[^.]+$/, ''),
-        titleZh: cur ? `已套用「${cur.titleJp.slice(0, 26)}…」雙語字幕` : '本機影片播放中',
-        translator: '本機影片模式',
-        cues: cur ? cur.cues : []
-      };
-      state.videos.unshift(localPack);
-      state.channelFilter = 'all';
-      selectVideo(localPack);
-      e.target.value = '';
-    });
-
     document.getElementById('btn-play').addEventListener('click', () => {
-      if (state.playerMode === 'local') {
-        localVideoEl.paused ? localVideoEl.play().catch(() => {}) : localVideoEl.pause();
-      } else if (state.ytPlayer) {
-        state.isPlaying ? state.ytPlayer.pauseVideo() : state.ytPlayer.playVideo();
-      }
+      videoEl.paused ? videoEl.play().catch(() => {}) : videoEl.pause();
     });
-    document.getElementById('btn-prev').addEventListener('click', () => jumpToCue(state.activeCueIdx - 1));
-    document.getElementById('btn-next').addEventListener('click', () => jumpToCue(state.activeCueIdx + 1));
-    document.getElementById('btn-back3').addEventListener('click', () => seekPlayer(state.currentTime - 3, state.isPlaying));
-    document.getElementById('btn-fwd3').addEventListener('click', () => seekPlayer(state.currentTime + 3, state.isPlaying));
-    document.getElementById('time-slider').addEventListener('input', (e) => seekPlayer(Number(e.target.value), false));
+    document.getElementById('btn-center-play').addEventListener('click', () => {
+      videoEl.play().catch(() => {});
+    });
+    document.getElementById('btn-prev').addEventListener('click', () => jumpToCue((state.activeCueIdx >= 0 ? state.activeCueIdx : state.lastHighlightIdx) - 1));
+    document.getElementById('btn-next').addEventListener('click', () => jumpToCue((state.activeCueIdx >= 0 ? state.activeCueIdx : state.lastHighlightIdx) + 1));
+    document.getElementById('btn-back3').addEventListener('click', () => { videoEl.currentTime = Math.max(0, (videoEl.currentTime || 0) - 3); });
+    document.getElementById('btn-fwd3').addEventListener('click', () => { videoEl.currentTime = Math.min(state.duration, (videoEl.currentTime || 0) + 3); });
+    document.getElementById('time-slider').addEventListener('input', (e) => { videoEl.currentTime = Number(e.target.value); });
     document.getElementById('btn-loop').addEventListener('click', () => { state.loopCue = !state.loopCue; syncControls(); });
 
     document.querySelectorAll('.speed-btn').forEach((b) => {
       b.addEventListener('click', () => {
         state.rate = Number(b.dataset.rate);
-        if (state.playerMode === 'local') localVideoEl.playbackRate = state.rate;
-        else if (state.ytPlayer && typeof state.ytPlayer.setPlaybackRate === 'function') state.ytPlayer.setPlaybackRate(state.rate);
+        videoEl.playbackRate = state.rate;
         syncControls();
       });
     });
@@ -1328,89 +1069,56 @@
     document.getElementById('toggle-furi').addEventListener('click', () => { state.showFurigana = !state.showFurigana; syncControls(); });
     document.getElementById('toggle-pos').addEventListener('click', () => { state.captionPos = state.captionPos === 'overlay' ? 'below' : 'overlay'; syncControls(); });
     document.getElementById('toggle-autoscroll').addEventListener('click', () => { state.autoScroll = !state.autoScroll; syncControls(); });
-
     document.querySelectorAll('.size-btn').forEach((b) => {
       b.addEventListener('click', () => { state.subSize = b.dataset.size; syncControls(); });
-    });
-
-    document.getElementById('btn-offset-minus').addEventListener('click', () => {
-      state.timingOffset = Number((state.timingOffset - 1).toFixed(1));
-      document.getElementById('offset-readout').textContent = `${state.timingOffset > 0 ? '+' : ''}${state.timingOffset}s`;
-      renderTranscript();
-    });
-    document.getElementById('btn-offset-plus').addEventListener('click', () => {
-      state.timingOffset = Number((state.timingOffset + 1).toFixed(1));
-      document.getElementById('offset-readout').textContent = `${state.timingOffset > 0 ? '+' : ''}${state.timingOffset}s`;
-      renderTranscript();
     });
 
     document.getElementById('btn-export-vtt').addEventListener('click', () => {
       if (!state.cues.length) return;
       const lines = ['WEBVTT', ''];
       state.cues.forEach((c, i) => {
-        lines.push(String(i + 1), `${formatVtt(c.start + state.timingOffset)} --> ${formatVtt(c.end + state.timingOffset)}`, c.jpPlain);
+        lines.push(String(i + 1), `${formatVtt(c.start)} --> ${formatVtt(c.end)}`, c.jpPlain);
         if (c.zh) lines.push(c.zh);
         lines.push('');
       });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/vtt;charset=utf-8' }));
-      a.download = `${state.currentVideo?.videoId || 'news'}_bilingual.vtt`;
+      a.download = `${state.currentVideo?.videoId || 'news'}_whisper_bilingual.vtt`;
       a.click();
     });
 
-    // Custom tab
+    // Local MP4 tab
     document.getElementById('custom-mp4').addEventListener('change', (e) => {
       state.pendingLocalFile = e.target.files?.[0] || null;
+      if (state.pendingLocalFile) document.getElementById('custom-status').textContent = `已選影片：${state.pendingLocalFile.name}`;
     });
     document.getElementById('custom-srt').addEventListener('change', async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
-      state.pendingSrtRaw = await f.text();
-      document.getElementById('custom-text').value = state.pendingSrtRaw;
+      state.pendingLocalCues = parseSrtOrVtt(await f.text());
+      document.getElementById('custom-status').textContent = `已解析 ${state.pendingLocalCues.length} 句雙語字幕`;
     });
     document.getElementById('btn-custom-launch').addEventListener('click', () => {
-      const ytId = extractYouTubeId(document.getElementById('custom-yt-url').value);
-      const rawText = document.getElementById('custom-text').value.trim();
-      const cues = parseCustomSubtitles(rawText);
-      const st = document.getElementById('custom-status');
-
-      if (!ytId && !state.pendingLocalFile) {
-        st.textContent = '請輸入 YouTube 網址，或選擇一個本機 MP4 影片檔！';
+      if (!state.pendingLocalFile) {
+        document.getElementById('custom-status').textContent = '請先選擇一個本機影片檔！';
         return;
       }
-
-      const customPack = state.pendingLocalFile
-        ? {
-            videoId: 'local-' + Date.now(),
-            channelKey: 'local',
-            channelShort: '本機 MP4',
-            channelName: '本機新聞影片',
-            publishedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-            isLocalVideo: true,
-            localUrl: URL.createObjectURL(state.pendingLocalFile),
-            titleJp: state.pendingLocalFile.name.replace(/\.[^.]+$/, ''),
-            titleZh: `已載入 ${cues.length} 句自訂字幕`,
-            translator: '自訂字幕',
-            cues
-          }
-        : {
-            videoId: ytId,
-            channelKey: 'ann',
-            channelShort: '自訂 YT',
-            channelName: '自訂 YouTube 新聞影片',
-            publishedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-            thumbnail: `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`,
-            titleJp: `YouTube 新聞影片 (${ytId})`,
-            titleZh: `已載入 ${cues.length} 句自訂字幕`,
-            translator: '自訂字幕',
-            cues
-          };
-
-      state.videos.unshift(customPack);
-      state.channelFilter = 'all';
+      const localPack = {
+        videoId: 'local-' + Date.now(),
+        category: '本機',
+        channelShort: '本機 MP4',
+        channelName: '本機新聞影片',
+        publishedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        isLocalVideo: true,
+        localUrl: URL.createObjectURL(state.pendingLocalFile),
+        titleJp: state.pendingLocalFile.name.replace(/\.[^.]+$/, ''),
+        titleZh: `已載入 ${state.pendingLocalCues.length} 句字幕`,
+        cues: state.pendingLocalCues
+      };
+      state.videos.unshift(localPack);
+      state.catFilter = 'all';
       document.querySelector('[data-tab="player"]').click();
-      selectVideo(customPack);
-      st.textContent = '';
+      selectVideo(localPack);
     });
 
     document.getElementById('btn-clear-saved').addEventListener('click', () => {
@@ -1427,8 +1135,8 @@
       else if (e.key === 'c' || e.key === 'C') document.getElementById('toggle-zh').click();
       else if (e.key === 'f' || e.key === 'F') document.getElementById('toggle-furi').click();
       else if (e.key === 'r' || e.key === 'R') document.getElementById('btn-loop').click();
-      else if (e.key === 'ArrowLeft') { e.preventDefault(); jumpToCue(state.activeCueIdx - 1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); jumpToCue(state.activeCueIdx + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); document.getElementById('btn-prev').click(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); document.getElementById('btn-next').click(); }
     });
 
     // Bootstrap
