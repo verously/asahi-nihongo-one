@@ -50,5 +50,6 @@ jobs:
             echo "No new news videos to commit."
           else
             git commit -m "chore: update TV Asahi HLS videos with Whisper exact bilingual subtitles"
+            git pull --rebase -X ours origin main || true
             git push
           fi

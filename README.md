@@ -1,9 +1,17 @@
-# 朝日・テレ朝NEWS 雙語新聞影片學習器（Whisper 語音實測對齊版）
+# 朝日・テレ朝NEWS 雙語新聞影片學習器（v5 詞級對軸＋回饋自學版）
 
-NHK ONE 風格的日語新聞影片學習 Web App：全自動抓取 **テレ朝NEWS（電視朝日／朝日系）** 公開 HLS（`.m3u8`）新聞影片，直接於網頁內建 `<video>` 播放器不導外直播，並以 **Faster-Whisper 語音辨識** 直接聽打實際影片音軌，產出 **毫秒級精準對齊的日文逐字稿、自動振假名（`<ruby>`）與繁體中文字幕**。
+NHK ONE 風格的日語新聞影片學習 Web App：全自動抓取 **テレ朝NEWS（電視朝日／朝日系）** 公開 HLS（`.m3u8`）新聞影片，直接於網頁原生 `<video>` 播放器不導外直播，搭配 **Faster-Whisper 詞級時間戳（`word_timestamps=True`）** 與 **閉環回饋自學系統**，越用越準！
 
-## 架構亮點（v4 精準對齊重構）
-1. **真正對齊影片口播聲音**：捨棄「抓文字簡介硬湊影片秒數」的做法，改用 `ffmpeg` 擷取テレ朝NEWS 公開 HLS 影片音軌，並以 `faster-whisper`（搭配該篇新聞專有名詞提示詞 `initial_prompt` 與語音活動偵測 `VAD`）實測產出每句實際發音的精準起訖秒數（`±0.1s`）。
-2. **原生 HLS 站內直播不導外**：透過 `hls.js`（Safari 原生 HLS）於 16:9 `<video>` 元件直接播放電視朝日官方新聞影片，無廣告、無 YouTube 內嵌限制、無跳轉導外。
-3. **獨立雙語字幕開關**：自由切換 **日文字幕 (`J`)**、**繁中字幕 (`C`)**、**振假名 (`F`)**、字級大小與「覆蓋影片／移至影片下方」，無旁白過場時自動隱藏字幕。
-4. **GitHub Actions 自動增量更新**：每 6 小時自動探索最新経済／政治／国際／社会新聞影片，僅對新影片執行 Whisper 轉錄＋振假名＋繁中翻譯並自動發布至 GitHub Pages（設定 `GEMINI_API_KEY` Secret 可自動升級為 Gemini 繁中編譯）。
+## 核心架構（v5）
+1. **反幻覺＋詞級精準對軸（`scripts/fetch_videos.py`）**：
+   - 使用 `condition_on_previous_text=False`、`word_timestamps=True`、`hallucination_silence_threshold=1.5` 與調校版 VAD（`threshold=0.30`），消除長句切不斷、背景音幻覺迴圈與記者語音被靜音濾除的問題。
+   - 依真實單詞時間戳將字幕切分為簡潔的 3–9 秒單句，並具備多層繁體中文翻譯重試與備援，不再出現空白翻譯。
+2. **網頁一鍵回報校正＋自動訓練閉環（`scripts/apply_feedback.py` + `.github/workflows/apply-feedback.yml`）**：
+   - 影片與逐字稿每句皆提供 **「🛠️ 校正」** 按鈕，可即時微調秒數（單句或整支影片）、修正日文誤字或繁中翻譯並立即本地預覽。
+   - 一鍵送出結構化 GitHub Issue（`[字幕回報]`）後，GitHub Actions 會自動：
+     - 立即修補線上 `data/videos.json` 並重新標註 `pykakasi` 振假名
+     - 自動比對誤字差異並寫入 `data/corrections_glossary.json`（永久強化未來 Whisper 提示詞與日文校正詞庫）
+     - 記錄繁中翻譯範例（供 Gemini few-shot 與精確匹配參考）
+     - 累積時間偏移統計並自動校準 `data/sync_calibration.json`
+3. **每日自動增量更新（`.github/workflows/update-news.yml`）**：
+   - 每 6 小時自動擷取最新経済／政治／国際／社会新聞影片（於 Repository Secrets 設定 `GEMINI_API_KEY` 可啟用結合個人詞庫範例的 Gemini 台灣繁中編譯）。

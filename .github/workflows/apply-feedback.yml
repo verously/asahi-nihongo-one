@@ -1,0 +1,54 @@
+name: Apply Subtitle Feedback & Update Glossary
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  apply-feedback:
+    if: >
+      startsWith(github.event.issue.title, '[字幕回報]') &&
+      github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install pykakasi
+        run: pip install pykakasi==2.3.0
+
+      - name: Apply subtitle correction and update learning glossary
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          FEEDBACK_REPLY_PATH: /tmp/feedback_reply.md
+        run: python3 scripts/apply_feedback.py
+
+      - name: Commit updated data files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/videos.json data/corrections_glossary.json data/sync_calibration.json
+          if git diff --staged --quiet; then
+            echo "No data changes."
+          else
+            git commit -m "fix(feedback): apply subtitle correction from issue #${{ github.event.issue.number }}"
+            git pull --rebase -X ours origin main || true
+            git push
+          fi
+
+      - name: Reply and close issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue comment ${{ github.event.issue.number }} --body-file /tmp/feedback_reply.md
+          gh issue close ${{ github.event.issue.number }} --reason completed

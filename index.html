@@ -342,6 +342,32 @@
       border: 1px solid var(--border); background: var(--bg);
       border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
     }
+
+    /* Feedback / Correction Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(8, 10, 16, 0.65); backdrop-filter: blur(4px);
+      display: grid; place-items: center; padding: 16px;
+    }
+    .modal-card {
+      width: 100%; max-width: 580px; max-height: 90vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-md);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px;
+    }
+    .chip-check {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip-check input { accent-color: var(--accent); margin: 0; }
+    .verified-pill {
+      font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 99px;
+      background: var(--green-soft); color: var(--green);
+    }
   </style>
 </head>
 <body>
@@ -454,6 +480,7 @@
                   <button class="btn btn-sm size-btn" data-size="sm">小</button>
                   <button class="btn btn-sm size-btn on" data-size="md">中</button>
                   <button class="btn btn-sm size-btn" data-size="lg">大</button>
+                  <button id="btn-report-current" class="btn btn-sm" style="margin-left:6px" title="回報目前播放句子的字幕錯誤或時間軸偏移，自動更新詞庫">🛠️ 回報/校正這句</button>
                 </div>
               </div>
             </div>
@@ -462,7 +489,8 @@
           <div class="info-card">
             <div class="info-badges">
               <span id="info-channel" class="tag accent">テレ朝NEWS</span>
-              <span id="info-sync" class="tag green">✓ Whisper 語音實測精準時間軸</span>
+              <span id="info-sync" class="tag green">✓ Whisper 詞級實測對軸</span>
+              <span id="info-learned" class="tag">詞庫回饋：0 筆</span>
               <span id="info-date" class="label-muted"></span>
               <a id="info-article" class="link-ext hidden" href="#" target="_blank" rel="noopener noreferrer">テレ朝NEWS 原文 ↗</a>
               <button id="btn-export-vtt" class="btn btn-sm" style="margin-left:auto">匯出精準雙語 .vtt</button>
@@ -527,6 +555,68 @@
       </div>
     </section>
   </main>
+
+  <!-- ==================== SUBTITLE FEEDBACK & SELF-TRAINING MODAL ==================== -->
+  <div id="fb-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fb-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="fb-modal-title" style="margin:0;font-size:16px">🛠️ 回報／校正字幕（自動訓練詞庫與對軸）</h3>
+          <p id="fb-cue-meta" style="margin:3px 0 0;font-size:12px;color:var(--text-muted)"></p>
+        </div>
+        <button id="fb-close" class="btn btn-sm" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="field">
+        <label>1. 問題類型（可複選）</label>
+        <div class="btn-group">
+          <label class="chip-check"><input type="checkbox" class="fb-type" value="timing_offset" />⏱️ 時間軸偏移</label>
+          <label class="chip-check"><input type="checkbox" class="fb-type" value="jp_asr_error" />🇯🇵 日文聽寫誤字</label>
+          <label class="chip-check"><input type="checkbox" class="fb-type" value="zh_translation" />🇹🇼 繁中翻譯修正</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>2. 時間軸微調（秒數偏移：<span id="fb-delta-readout" style="font-family:var(--font-mono);color:var(--accent)">0.0s</span>）</label>
+        <div class="btn-group" style="margin-bottom:6px">
+          <button type="button" class="btn btn-sm fb-nudge" data-d="-1">-1.0s</button>
+          <button type="button" class="btn btn-sm fb-nudge" data-d="-0.5">-0.5s</button>
+          <button type="button" class="btn btn-sm fb-nudge" data-d="-0.2">-0.2s</button>
+          <button type="button" class="btn btn-sm fb-nudge" data-d="0">歸零</button>
+          <button type="button" class="btn btn-sm fb-nudge" data-d="0.2">+0.2s</button>
+          <button type="button" class="btn btn-sm fb-nudge" data-d="0.5">+0.5s</button>
+          <button type="button" class="btn btn-sm fb-nudge" data-d="1">+1.0s</button>
+        </div>
+        <label class="chip-check" style="font-weight:500">
+          <input id="fb-whole-video" type="checkbox" />
+          將此時間偏移套用到整支影片所有字幕（同時回饋給系統校準）
+        </label>
+      </div>
+
+      <div class="field">
+        <label for="fb-jp">3. 修正後日文（系統會自動比對原句並將誤字加入 Whisper 校對詞庫）</label>
+        <textarea id="fb-jp" class="textarea" rows="3"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="fb-zh">4. 修正後繁體中文翻譯（系統會存入翻譯範例庫供後續 AI 參考）</label>
+        <textarea id="fb-zh" class="textarea" rows="3"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="fb-note">5. 補充說明（選填）</label>
+        <input id="fb-note" class="input" type="text" placeholder="例：原影片此段為受訪者快速口語／地名發音…" />
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--border-subtle)">
+        <button id="fb-apply-local" type="button" class="btn">本地立即預覽修正</button>
+        <button id="fb-submit-github" type="button" class="btn btn-primary">送出至 GitHub 自動校正＋訓練 ↗</button>
+      </div>
+      <p style="margin:8px 0 0;font-size:11px;color:var(--text-muted)">
+        點擊右側按鈕會開啟已填妥結構化 JSON 的 GitHub Issue，按下「Create / Submit」後，GitHub Actions 約 20 秒內就會自動修補線上字幕、將誤字規則寫入詞庫並自動結案。
+      </p>
+    </div>
+  </div>
 
   <script>
     const SAVED_KEY = 'asahi_one_whisper_saved_v4';
@@ -731,6 +821,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         state.videos = data.videos || [];
+        document.getElementById('info-learned').textContent = `詞庫回饋：${data.glossaryFeedbackCount || 0} 筆`;
         const dt = data.updatedAt
           ? new Date(data.updatedAt).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
           : '';
@@ -875,9 +966,13 @@
           return `
             <div class="cue-item ${active ? 'active' : ''}" data-idx="${i}">
               <div class="cue-top">
-                <span class="cue-time">${formatTimeDec(c.start)} – ${formatTimeDec(c.end)}</span>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <span class="cue-time">${formatTimeDec(c.start)} – ${formatTimeDec(c.end)}</span>
+                  ${c.verifiedByUser ? `<span class="verified-pill">✓ 已校對</span>` : ''}
+                </div>
                 <div class="cue-actions">
                   ${!state.showZh && c.zh ? `<button class="mini-link" data-peek="${i}">${isPeek ? '隱藏中文' : '偷看中文'}</button>` : ''}
+                  <button class="mini-link" data-report="${i}" title="校正這句字幕或時間軸並回報訓練系統">🛠️ 校正</button>
                   <button class="mini-link" data-save="${i}">${isSaved ? '★ 已收' : '☆ 收藏'}</button>
                 </div>
               </div>
@@ -905,6 +1000,13 @@
           const pk = `${state.currentVideo?.videoId}-${b.dataset.peek}`;
           state.peeked[pk] = !state.peeked[pk];
           renderTranscript();
+        });
+      });
+
+      list.querySelectorAll('[data-report]').forEach((b) => {
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openFeedbackModal(Number(b.dataset.report));
         });
       });
 
@@ -1137,6 +1239,117 @@
       else if (e.key === 'r' || e.key === 'R') document.getElementById('btn-loop').click();
       else if (e.key === 'ArrowLeft') { e.preventDefault(); document.getElementById('btn-prev').click(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); document.getElementById('btn-next').click(); }
+    });
+
+    // =========================================================================
+    // Subtitle Feedback & Self-Training Modal Controller
+    // =========================================================================
+    const REPO_ISSUES_URL = 'https://github.com/verously/asahi-nihongo-one/issues/new';
+    let fbState = { cueIdx: 0, deltaSec: 0 };
+
+    function openFeedbackModal(cueIdx) {
+      const v = state.currentVideo;
+      if (!v || !state.cues.length) return;
+      const idx = Math.max(0, Math.min(cueIdx, state.cues.length - 1));
+      const c = state.cues[idx];
+      fbState = { cueIdx: idx, deltaSec: 0 };
+
+      videoEl.pause();
+      document.getElementById('fb-cue-meta').textContent = `${v.videoId} · 第 #${idx + 1} 句（${formatTimeDec(c.start)} – ${formatTimeDec(c.end)}）`;
+      document.getElementById('fb-delta-readout').textContent = '0.0s';
+      document.getElementById('fb-whole-video').checked = false;
+      document.getElementById('fb-jp').value = c.jpPlain || '';
+      document.getElementById('fb-zh').value = c.zh || '';
+      document.getElementById('fb-note').value = '';
+      document.querySelectorAll('.fb-type').forEach((cb) => (cb.checked = false));
+      document.getElementById('fb-modal').classList.remove('hidden');
+    }
+
+    function closeFeedbackModal() {
+      document.getElementById('fb-modal').classList.add('hidden');
+    }
+
+    document.getElementById('btn-report-current').addEventListener('click', () => {
+      openFeedbackModal(state.activeCueIdx >= 0 ? state.activeCueIdx : state.lastHighlightIdx);
+    });
+    document.getElementById('fb-close').addEventListener('click', closeFeedbackModal);
+    document.getElementById('fb-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'fb-modal') closeFeedbackModal();
+    });
+
+    document.querySelectorAll('.fb-nudge').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = Number(btn.dataset.d);
+        fbState.deltaSec = d === 0 ? 0 : Number((fbState.deltaSec + d).toFixed(2));
+        document.getElementById('fb-delta-readout').textContent = `${fbState.deltaSec > 0 ? '+' : ''}${fbState.deltaSec.toFixed(1)}s`;
+        const timingCb = document.querySelector('.fb-type[value="timing_offset"]');
+        if (timingCb && Math.abs(fbState.deltaSec) >= 0.1) timingCb.checked = true;
+      });
+    });
+
+    function buildFeedbackPayload() {
+      const v = state.currentVideo;
+      const c = state.cues[fbState.cueIdx];
+      const jpCorrected = document.getElementById('fb-jp').value.trim();
+      const zhCorrected = document.getElementById('fb-zh').value.trim();
+      const issueTypes = Array.from(document.querySelectorAll('.fb-type:checked')).map((el) => el.value);
+      if (jpCorrected !== c.jpPlain && !issueTypes.includes('jp_asr_error')) issueTypes.push('jp_asr_error');
+      if (zhCorrected !== c.zh && !issueTypes.includes('zh_translation')) issueTypes.push('zh_translation');
+      if (Math.abs(fbState.deltaSec) >= 0.1 && !issueTypes.includes('timing_offset')) issueTypes.push('timing_offset');
+
+      return {
+        videoId: v.videoId,
+        cueId: c.id ?? fbState.cueIdx,
+        issueTypes,
+        deltaSec: fbState.deltaSec,
+        applyOffsetToWholeVideo: document.getElementById('fb-whole-video').checked,
+        jpOriginal: c.jpPlain,
+        jpCorrected,
+        zhOriginal: c.zh,
+        zhCorrected,
+        note: document.getElementById('fb-note').value.trim()
+      };
+    }
+
+    document.getElementById('fb-apply-local').addEventListener('click', () => {
+      const p = buildFeedbackPayload();
+      const c = state.cues[fbState.cueIdx];
+      if (!c) return;
+      if (p.applyOffsetToWholeVideo && Math.abs(p.deltaSec) >= 0.05) {
+        state.cues.forEach((x) => {
+          x.start = Number(Math.max(0, x.start + p.deltaSec).toFixed(2));
+          x.end = Number(Math.max(x.start + 0.3, x.end + p.deltaSec).toFixed(2));
+        });
+      } else if (Math.abs(p.deltaSec) >= 0.05) {
+        c.start = Number(Math.max(0, c.start + p.deltaSec).toFixed(2));
+        c.end = Number(Math.max(c.start + 0.3, c.end + p.deltaSec).toFixed(2));
+      }
+      if (p.jpCorrected) {
+        c.jpPlain = p.jpCorrected;
+        c.jpRuby = p.jpCorrected;
+      }
+      if (p.zhCorrected) c.zh = p.zhCorrected;
+      c.verifiedByUser = true;
+      closeFeedbackModal();
+      renderTranscript();
+      renderCaption();
+      jumpToCue(fbState.cueIdx);
+    });
+
+    document.getElementById('fb-submit-github').addEventListener('click', () => {
+      const p = buildFeedbackPayload();
+      const title = `[字幕回報] ${p.videoId} #${Number(p.cueId) + 1} (${p.issueTypes.join(', ') || 'feedback'})`;
+      const body = [
+        '由網頁端「回報／校正字幕」自動產生，提交後 GitHub Actions 會自動修補線上字幕並更新學習詞庫：',
+        '',
+        '```json',
+        JSON.stringify(p, null, 2),
+        '```'
+      ].join('\n');
+      const url = `${REPO_ISSUES_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+      // Also apply immediately locally so the user sees their fix right away
+      document.getElementById('fb-apply-local').click();
     });
 
     // Bootstrap
