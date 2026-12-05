@@ -69,9 +69,10 @@
           "start": 43.05,
           "end": 43.61,
           "exactTimestamps": true,
-          "jpPlain": "けさ、",
-          "jpRuby": "けさ、",
-          "zh": "凱薩，"
+          "jpPlain": "今朝",
+          "jpRuby": "{今朝|けさ}",
+          "zh": "今天早上",
+          "verifiedByUser": true
         },
         {
           "id": 5,
