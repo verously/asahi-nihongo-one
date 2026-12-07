@@ -1881,11 +1881,11 @@
     }
   ],
   "qaSummary": {
-    "auditedAt": "2026-12-07T15:28:44.114825+00:00",
+    "auditedAt": "2026-12-07T15:29:52.972174+00:00",
     "syncEngine": "whisper-small-gemini-multimodal-v6",
     "total": 14,
-    "passed": 13,
-    "warned": 1,
+    "passed": 14,
+    "warned": 0,
     "failed": 0
   }
 }

@@ -39,11 +39,9 @@ UA = {
 
 # Strictly Simplified-only Chinese characters that never belong in Taiwanese Traditional Chinese
 SIMP_ONLY_CHARS = set(
-    "这个国为发体关进经济战导弹总统报调议员长军机场车门网电视话说请让给从对时间东亚湾际处确认称将应该还过会样现产业亿华举办击坠毁枪伤诉证据财税贸价涨跌银债购买卖资疗药学区县岛陆峡舰飞"
-    "与无来点当没后里"
+    "这个国为发体关进经济战导弹总统报调议员长军机场车门网电视话说请让给从对时间东亚湾际处确认称将应该还过会样现产业亿华举办击坠毁枪伤诉证据财税贸价涨银债购买卖资疗药学区县岛陆峡舰飞"
+    "与无来点当没"
 )
-# Exclude characters that are valid in Traditional Chinese contexts (后=皇后, 里=公里, 当/没/与/无/来/点 are simp-only)
-SIMP_ONLY_CHARS -= set("后里")
 
 HALLUCINATION_STRINGS = (
     "ご視聴ありがとうございました",

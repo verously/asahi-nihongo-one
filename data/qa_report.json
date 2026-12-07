@@ -1,10 +1,10 @@
 {
   "summary": {
-    "auditedAt": "2026-12-07T15:28:44.114825+00:00",
+    "auditedAt": "2026-12-07T15:29:52.972174+00:00",
     "syncEngine": "whisper-small-gemini-multimodal-v6",
     "total": 14,
-    "passed": 13,
-    "warned": 1,
+    "passed": 14,
+    "warned": 0,
     "failed": 0
   },
   "videos": [
@@ -151,7 +151,7 @@
       "duration": 84.29,
       "cueCount": 14,
       "firstCueSec": 1.42,
-      "firstSpeechSec": 0.5,
+      "firstSpeechSec": 0.0,
       "coverage": 0.83,
       "hlsStatus": "HTTP 200",
       "status": "PASS",
@@ -214,11 +214,9 @@
       "firstSpeechSec": 1.0,
       "coverage": 0.85,
       "hlsStatus": "HTTP 200",
-      "status": "WARN",
+      "status": "PASS",
       "errors": [],
-      "warnings": [
-        "SIMP_CHINESE_LEAK: 跌"
-      ]
+      "warnings": []
     }
   ]
 }
