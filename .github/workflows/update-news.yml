@@ -1,13 +1,27 @@
-name: Update TV Asahi News Videos (Whisper Exact Sync)
+name: Update TV Asahi News Videos (Whisper + Gemini v6 QA)
 
 on:
   schedule:
     # Run every 6 hours (00:15, 06:15, 12:15, 18:15 UTC)
     - cron: '15 */6 * * *'
   workflow_dispatch:
+    inputs:
+      max_new_per_run:
+        description: 'Max videos to transcribe/upgrade per run (e.g. 4 or 14)'
+        required: false
+        default: '14'
+      reprocess_all:
+        description: 'Force reprocess all cached videos with v6 Whisper + Gemini'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+
+concurrency:
+  group: update-tv-asahi-news
+  cancel-in-progress: false
 
 jobs:
   update-news:
@@ -34,22 +48,26 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Fetch TV Asahi HLS news videos & run Whisper ASR + Furigana + zh-TW
+      - name: Fetch TV Asahi HLS news & run v6 Zero-Drop Whisper + Gemini Multimodal Proofread
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           WHISPER_MODEL: small
-          MAX_NEW_PER_RUN: '4'
+          MAX_NEW_PER_RUN: ${{ github.event.inputs.max_new_per_run || '4' }}
+          REPROCESS_ALL: ${{ github.event.inputs.reprocess_all || 'false' }}
         run: python3 -u scripts/fetch_videos.py
 
-      - name: Commit updated data/videos.json if changed
+      - name: Run Automated QA Self-Audit (HLS + Real Audio RMS + Text + zh-TW)
+        run: python3 -u scripts/audit_videos.py --check-audio --write-report
+
+      - name: Commit updated data/videos.json & data/qa_report.json if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/videos.json
+          git add data/videos.json data/qa_report.json
           if git diff --staged --quiet; then
-            echo "No new news videos to commit."
+            echo "No news video changes to commit."
           else
-            git commit -m "chore: update TV Asahi HLS videos with Whisper exact bilingual subtitles"
+            git commit -m "chore: update TV Asahi HLS videos with v6 Whisper + Gemini multimodal QA"
             git pull --rebase -X ours origin main || true
             git push
           fi

@@ -733,6 +733,11 @@
         hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
           videoEl.playbackRate = state.rate;
         });
+        hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+          if (!data || !data.fatal || !hlsInstance) return;
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hlsInstance.startLoad();
+          else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hlsInstance.recoverMediaError();
+        });
       } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
         videoEl.src = srcUrl;
         videoEl.playbackRate = state.rate;
@@ -756,18 +761,31 @@
       // Single-cue shadowing loop
       if (state.isPlaying && state.loopCue && state.lastHighlightIdx >= 0 && state.cues[state.lastHighlightIdx]) {
         const lc = state.cues[state.lastHighlightIdx];
-        if (t >= lc.end - 0.05) {
+        if (t >= lc.end - 0.04) {
           videoEl.currentTime = lc.start;
           return;
         }
       }
 
-      // Exact millisecond window lookup (respects silent gaps between spoken segments!)
+      // Exact millisecond lookup: strict [start, end) first so back-to-back cues NEVER lag,
+      // then bounded lead/tail grace ONLY into real silent gaps.
       let found = -1;
       for (let i = 0; i < state.cues.length; i++) {
-        if (t >= state.cues[i].start - 0.08 && t <= state.cues[i].end + 0.12) {
+        if (t >= state.cues[i].start && t < state.cues[i].end) {
           found = i;
           break;
+        }
+      }
+      if (found < 0) {
+        for (let i = 0; i < state.cues.length; i++) {
+          const prevEnd = i > 0 ? state.cues[i - 1].end : -1;
+          const nextStart = i + 1 < state.cues.length ? state.cues[i + 1].start : 1e9;
+          const lead = Math.max(prevEnd, state.cues[i].start - 0.06);
+          const tail = Math.min(nextStart, state.cues[i].end + 0.10);
+          if (t >= lead && t <= tail) {
+            found = i;
+            break;
+          }
         }
       }
 
@@ -812,7 +830,7 @@
     });
 
     // =========================================================================
-    // Load Whisper-Synced Videos JSON
+    // Load Whisper + Gemini Verified Videos JSON
     // =========================================================================
     async function loadDailyVideos() {
       const st = document.getElementById('feed-status');
@@ -825,7 +843,9 @@
         const dt = data.updatedAt
           ? new Date(data.updatedAt).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
           : '';
-        st.textContent = `已同步 ${state.videos.length} 支 Whisper 語音實測對齊新聞（更新：${dt}）`;
+        const qa = data.qaSummary;
+        const qaTag = qa ? ` · QA 通過 ${qa.passed}/${qa.total}` : '';
+        st.textContent = `已同步 ${state.videos.length} 支語音校對新聞${qaTag}（更新：${dt}）`;
         renderVideoStrip();
         if (state.videos.length && !state.currentVideo) {
           selectVideo(state.videos[0]);
@@ -841,9 +861,11 @@
       state.activeCueIdx = -1;
       state.lastHighlightIdx = 0;
       state.duration = v.duration || 60;
+      state.isPlaying = false;
       state.peeked = {};
 
       attachVideoSource(v);
+      updatePlayUI();
       renderVideoStrip();
       renderInfo();
       renderTranscript();
@@ -866,6 +888,7 @@
         .map((v) => {
           const active = state.currentVideo && state.currentVideo.videoId === v.videoId;
           const dateStr = (v.publishedAt || '').slice(5, 16).replace('T', ' ');
+          const badge = v.syncMode === 'whisper_gemini_multimodal_v6' ? '✓ Gemini 音訊校對' : '✓ 實測對齊';
           const thumbHtml = v.thumbnail
             ? `<img src="${escapeHtml(v.thumbnail)}" alt="${escapeHtml(v.titleJp)}" loading="lazy" />`
             : `<div style="width:100%;height:100%;display:grid;place-items:center;color:#94a3b8;font-weight:700">本機 MP4</div>`;
@@ -880,7 +903,7 @@
                 <div class="card-title">${escapeHtml(v.titleJp)}</div>
                 <div class="card-meta">
                   <span>${escapeHtml(dateStr)}</span>
-                  <span style="color:var(--green);font-weight:600">✓ 實測對齊</span>
+                  <span style="color:var(--green);font-weight:600">${badge}</span>
                 </div>
               </div>
             </button>
@@ -900,7 +923,12 @@
       const v = state.currentVideo;
       if (!v) return;
       document.getElementById('info-channel').textContent = v.channelName || 'テレ朝NEWS';
-      document.getElementById('info-sync').textContent = v.isLocalVideo ? '本機影片模式' : '✓ Whisper 語音實測精準時間軸';
+      const syncLabel = v.isLocalVideo
+        ? '本機影片模式'
+        : v.syncMode === 'whisper_gemini_multimodal_v6'
+          ? `✓ ${v.translator || 'Whisper 詞級對軸 + Gemini 音訊/原文校對'}`
+          : '✓ Whisper 語音實測精準時間軸';
+      document.getElementById('info-sync').textContent = syncLabel;
       document.getElementById('info-date').textContent = (v.publishedAt || '').slice(0, 16).replace('T', ' ');
       const art = document.getElementById('info-article');
       art.classList.toggle('hidden', !v.articleUrl);
