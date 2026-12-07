@@ -61,11 +61,12 @@ MAX_ARCHIVE_VIDEOS = 14
 MAX_NEW_PER_RUN = int(os.environ.get("MAX_NEW_PER_RUN", "4"))
 REPROCESS_ALL = os.environ.get("REPROCESS_ALL", "").strip().lower() in {"1", "true", "yes"}
 WHISPER_MODEL_NAME = os.environ.get("WHISPER_MODEL", "small")
-GEMINI_MODELS = [
+GEMINI_MODELS_ENV = [
     m.strip()
-    for m in os.environ.get("GEMINI_MODELS", "gemini-2.5-flash,gemini-2.0-flash").split(",")
+    for m in os.environ.get("GEMINI_MODELS", "").split(",")
     if m.strip()
 ]
+_DISCOVERED_GEMINI_MODELS = None
 MIN_DURATION_SEC = 35.0
 MAX_DURATION_SEC = 180.0
 SAMPLE_RATE = 16000
@@ -502,12 +503,79 @@ def sanitize_cues_timeline(cues, duration: float):
     return deduped
 
 
+def download_hls_mp3(hls_url: str) -> bytes:
+    """Fast 2-second HLS -> 32kbps mono 16kHz MP3 extraction for Gemini multimodal proofreading."""
+    with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as tf_mp3:
+        mp3_path = tf_mp3.name
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", hls_url, "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-b:a", "32k", mp3_path],
+            check=True,
+            timeout=60,
+        )
+        with open(mp3_path, "rb") as mf:
+            return mf.read()
+    finally:
+        if os.path.exists(mp3_path):
+            os.remove(mp3_path)
+
+
+def discover_gemini_models(gemini_key: str) -> list[str]:
+    """Auto-discovers live available Gemini Flash/Pro models via /v1beta/models so deprecations never break the pipeline."""
+    global _DISCOVERED_GEMINI_MODELS
+    if _DISCOVERED_GEMINI_MODELS is not None:
+        return _DISCOVERED_GEMINI_MODELS
+    if GEMINI_MODELS_ENV:
+        _DISCOVERED_GEMINI_MODELS = GEMINI_MODELS_ENV
+        return _DISCOVERED_GEMINI_MODELS
+
+    excluded = (
+        "embedding", "tts", "image", "imagen", "veo", "aqa", "robotics",
+        "computer-use", "live", "native-audio", "deep-research", "vision", "gemma",
+    )
+    discovered = []
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key={gemini_key}"
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        for m in data.get("models") or []:
+            methods = m.get("supportedGenerationMethods") or []
+            if "generateContent" not in methods:
+                continue
+            name = (m.get("name") or "").replace("models/", "").strip()
+            low = name.lower()
+            if not low.startswith("gemini-"):
+                continue
+            if any(ex in low for ex in excluded):
+                continue
+            ver_m = re.search(r"gemini-(\d+(?:\.\d+)?)", low)
+            ver = float(ver_m.group(1)) if ver_m else 0.0
+            is_flash = 1 if "flash" in low else 0
+            is_not_lite = 1 if "lite" not in low else 0
+            is_stable = 1 if not any(tag in low for tag in ("exp", "preview", "thinking")) else 0
+            # Rank: newest flash non-lite stable first, then flash preview/lite, then pro
+            score = (is_flash * 100) + (ver * 10) + (is_not_lite * 5) + (is_stable * 2)
+            discovered.append((score, name))
+        discovered.sort(key=lambda x: (-x[0], x[1]))
+        ranked = [name for _, name in discovered[:6]]
+        if ranked:
+            print(f"[gemini] auto-discovered live models: {ranked}", flush=True)
+            _DISCOVERED_GEMINI_MODELS = ranked
+            return ranked
+    except Exception as exc:
+        print(f"[warn] Gemini /models discovery failed: {exc}", flush=True)
+
+    _DISCOVERED_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-flash-latest"]
+    return _DISCOVERED_GEMINI_MODELS
+
+
 def call_gemini_json(parts: list, timeout: int = 90):
-    """Calls Gemini generateContent with model fallback + 429 exponential retry."""
+    """Calls Gemini generateContent with auto-discovered live model fallback + 429 exponential retry."""
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not gemini_key:
         return None, ""
 
+    models = discover_gemini_models(gemini_key)
     payload = json.dumps(
         {
             "contents": [{"parts": parts}],
@@ -518,8 +586,8 @@ def call_gemini_json(parts: list, timeout: int = 90):
         }
     ).encode("utf-8")
 
-    last_err = None
-    for model_name in GEMINI_MODELS:
+    errors = []
+    for model_name in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
         for attempt in range(3):
             try:
@@ -535,28 +603,31 @@ def call_gemini_json(parts: list, timeout: int = 90):
                 if not candidates:
                     raise ValueError(f"empty candidates: {str(res)[:200]}")
                 text = candidates[0]["content"]["parts"][0]["text"].strip()
-                # Strip accidental markdown fences if any
                 text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.S).strip()
                 return json.loads(text), model_name
             except urllib.error.HTTPError as he:
                 err_body = ""
                 try:
-                    err_body = he.read().decode("utf-8", "ignore")[:220]
+                    err_body = he.read().decode("utf-8", "ignore").replace("\n", " ")[:240]
                 except Exception:
                     pass
-                last_err = f"{model_name} HTTP {he.code}: {err_body}"
+                msg = f"{model_name} HTTP {he.code}: {err_body}"
                 if he.code in (429, 500, 503):
-                    wait = 4.0 * (attempt + 1)
-                    print(f"[gemini-retry] {model_name} HTTP {he.code}, sleeping {wait:.0f}s...", flush=True)
+                    wait = 5.0 * (attempt + 1)
+                    print(f"[gemini-retry] {msg} -> sleeping {wait:.0f}s", flush=True)
                     time.sleep(wait)
+                    if attempt == 2:
+                        errors.append(msg)
                     continue
-                # 404/400/403 -> try next fallback model immediately
+                errors.append(msg)
                 break
             except Exception as exc:
-                last_err = f"{model_name}: {exc}"
+                msg = f"{model_name}: {exc}"
+                if attempt == 2:
+                    errors.append(msg)
                 time.sleep(2.0 * (attempt + 1))
 
-    print(f"[warn] Gemini call failed across models {GEMINI_MODELS}: {last_err}", flush=True)
+    print(f"[warn] Gemini call failed across {models}: " + " | ".join(errors), flush=True)
     return None, ""
 
 
@@ -603,7 +674,7 @@ def gemini_proofread_and_translate(
 3. Whisper 語音辨識產生的精準詞級時間軸草稿字幕
 
 請嚴格遵守以下 6 項規則，輸出乾淨的 JSON：
-1. 【真實聽音 + 原文對照修錯字】：邊聽音檔邊對照「官方新聞文字稿」，把草稿中所有日文同音錯字、誤聽漢字、片假名全部修正（例如「地帯空誘導団→地対空誘導弾」、「自己→自国」、「計算障→経産省」、「命に別乗→命に別条」、「5社/誤者→誤射」、「追落→墜落」、「予算用操作→余罪を追及」、「福川省→深川署」等）。
+1. 【真實聽音 + 原文對照修錯字】：邊聽音檔邊對照「官方新聞文字稿」，把草稿中所有日文同音錯字、誤聽漢字、片假名全部修正（例如「地帯空誘導団→地対空誘導弾」、「自己→自国」、「計算障→経産省」、「命に別乗→命に別条」、「5社/誤者→誤射」、「追落→墜落」、「予算用操作→余罪を追及」、「福川省→深川署」、「愛前コット→アイゼンコット」等）。
 2. 【嚴格忠於影片實際語音】：只輸出音檔中**實際有說出來**的日文！絕對不可把新聞稿裡「影片沒念到的段落」憑空塞進字幕。
 3. 【清除幻覺與補齊漏句】：
    - 若草稿中某句在音檔裡根本沒說（例如片尾無聲處幻覺出的「ありがとうございました」），將該筆設為 `"drop": true`。
@@ -630,7 +701,6 @@ def gemini_proofread_and_translate(
 """
 
     parts = []
-    # Attach real MP3 audio inline (32kbps mono 35s-180s is only ~150KB-720KB, well under 20MB limit)
     if mp3_bytes and len(mp3_bytes) <= 12 * 1024 * 1024:
         parts.append(
             {
@@ -643,6 +713,10 @@ def gemini_proofread_and_translate(
     parts.append({"text": prompt})
 
     data, used_model = call_gemini_json(parts, timeout=110)
+    # Fallback to text+article proofreading if audio inline_data was rejected
+    if (not isinstance(data, dict) or not isinstance(data.get("cues"), list)) and len(parts) > 1:
+        print("[gemini-fallback] retrying article+draft proofreading without audio inline_data", flush=True)
+        data, used_model = call_gemini_json([{"text": prompt}], timeout=60)
     if not isinstance(data, dict) or not isinstance(data.get("cues"), list):
         return None, None, ""
 
@@ -882,16 +956,39 @@ def main():
     gemini_used_count = 0
 
     if picked_new:
-        print(f"[whisper] loading '{WHISPER_MODEL_NAME}' (int8, zero-drop word_timestamps=True)...", flush=True)
-        model = WhisperModel(WHISPER_MODEL_NAME, device="cpu", compute_type="int8")
+        model = None
 
         for idx_item, item in enumerate(picked_new, 1):
             vid = item["videoId"]
             try:
-                print(f"[asr {idx_item}/{len(picked_new)}] {vid} ({item['category']}, {item['duration']}s): {item['titleJp'][:42]}", flush=True)
-                raw_cues, real_dur, mp3_bytes, audio_stats = transcribe_hls_audio(
-                    model, item["hlsUrl"], item["titleJp"], item["promptHint"], glossary, global_offset
+                old_v = old_by_id.get(vid)
+                can_reuse_v6_asr = (
+                    has_gemini
+                    and not REPROCESS_ALL
+                    and old_v is not None
+                    and old_v.get("syncMode") == "whisper_word_exact_v6"
+                    and len(old_v.get("cues") or []) >= 3
+                    and float((old_v.get("cues") or [{}])[0].get("start", 99.0)) <= 6.5
                 )
+
+                if can_reuse_v6_asr:
+                    print(f"[gemini-upgrade {idx_item}/{len(picked_new)}] {vid} ({item['category']}, {old_v['duration']}s): reusing v6 Whisper timestamps + MP3", flush=True)
+                    raw_cues = [
+                        {"start": float(c["start"]), "end": float(c["end"]), "jpPlain": c["jpPlain"]}
+                        for c in old_v["cues"]
+                    ]
+                    real_dur = float(old_v["duration"])
+                    mp3_bytes = download_hls_mp3(item["hlsUrl"])
+                    audio_stats = {"firstSpeechSec": float(old_v.get("audioFirstSpeechSec") or 0.0)}
+                else:
+                    if model is None:
+                        print(f"[whisper] loading '{WHISPER_MODEL_NAME}' (int8, zero-drop word_timestamps=True)...", flush=True)
+                        model = WhisperModel(WHISPER_MODEL_NAME, device="cpu", compute_type="int8")
+                    print(f"[asr {idx_item}/{len(picked_new)}] {vid} ({item['category']}, {item['duration']}s): {item['titleJp'][:42]}", flush=True)
+                    raw_cues, real_dur, mp3_bytes, audio_stats = transcribe_hls_audio(
+                        model, item["hlsUrl"], item["titleJp"], item["promptHint"], glossary, global_offset
+                    )
+
                 if len(raw_cues) < 3 or len(raw_cues) > 65:
                     print(f"[skip] {vid}: cue count out of bounds ({len(raw_cues)})", flush=True)
                     continue
@@ -901,9 +998,10 @@ def main():
                 used_gemini_model = ""
 
                 if has_gemini:
+                    art_text = item.get("articleText") or fetch_article_text_by_url(item.get("articleUrl", ""))
                     title_zh, final_cues, used_gemini_model = gemini_proofread_and_translate(
                         item["titleJp"],
-                        item.get("articleText", ""),
+                        art_text,
                         raw_cues,
                         real_dur,
                         mp3_bytes,
@@ -916,8 +1014,7 @@ def main():
                     gemini_used_count += 1
                     sync_mode = "whisper_gemini_multimodal_v6"
                     translator_label = f"Whisper 詞級對軸 + {used_gemini_model} 音訊/新聞稿雙重校對"
-                    final_cues = merge_user_verified_cues(final_cues, old_by_id.get(vid))
-                    # Backfill any missing zh if Gemini left one blank
+                    final_cues = merge_user_verified_cues(final_cues, old_v)
                     missing_zh_idxs = [i for i, c in enumerate(final_cues) if not c.get("zh")]
                     if missing_zh_idxs:
                         fixed_zhs = translate_batch([final_cues[i]["jpPlain"] for i in missing_zh_idxs], glossary)
@@ -925,6 +1022,10 @@ def main():
                             final_cues[mi]["zh"] = z
                     if not title_zh:
                         title_zh = translate_batch([item["titleJp"]], glossary)[0]
+                elif can_reuse_v6_asr and old_v:
+                    # Keep existing v6 video intact if Gemini temporarily failed
+                    merged[vid] = old_v
+                    continue
                 else:
                     sync_mode = "whisper_word_exact_v6"
                     translator_label = f"Whisper ({WHISPER_MODEL_NAME}) 零漏句詞級對軸 + 校對詞庫"
@@ -935,7 +1036,7 @@ def main():
                         {"start": c["start"], "end": c["end"], "jpPlain": c["jpPlain"], "zh": zh_list[i + 1]}
                         for i, c in enumerate(raw_cues)
                     ]
-                    final_cues = merge_user_verified_cues(final_cues, old_by_id.get(vid))
+                    final_cues = merge_user_verified_cues(final_cues, old_v)
 
                 title_ruby = annotate_furigana(kks, item["titleJp"])
                 built_cues = []
