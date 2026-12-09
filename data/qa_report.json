@@ -1,13 +1,81 @@
 {
   "summary": {
-    "auditedAt": "2026-12-08T18:36:35.622141+00:00",
+    "auditedAt": "2026-12-09T11:34:32.509022+00:00",
     "syncEngine": "whisper-small-gemini-multimodal-v6",
     "total": 14,
-    "passed": 14,
-    "warned": 0,
-    "failed": 0
+    "passed": 12,
+    "warned": 1,
+    "failed": 1
   },
   "videos": [
+    {
+      "videoId": "tva-000553898",
+      "category": "社会",
+      "titleJp": "県運営の“婚活”全員の情報漏洩　年収に身長…“退会者分”まで　新潟",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 90.52,
+      "cueCount": 19,
+      "firstCueSec": 0.86,
+      "firstSpeechSec": 1.0,
+      "coverage": 0.77,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "videoId": "tva-000553895",
+      "category": "経済",
+      "titleJp": "“風向き”変える？プロおすすめ　寒さ復活で暖房“お得な”使い方",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 91.41,
+      "cueCount": 15,
+      "firstCueSec": 0.8,
+      "firstSpeechSec": 0.0,
+      "coverage": 0.7,
+      "hlsStatus": "HTTP 200",
+      "status": "WARN",
+      "errors": [],
+      "warnings": [
+        "SPEECH_GAP: 35.5s-41.1s (5.7s)"
+      ]
+    },
+    {
+      "videoId": "tva-000553892",
+      "category": "国際",
+      "titleJp": "大雪“スリップ”多重事故も発生“路面凍結”警報　転倒相次ぐ　中国",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 95.32,
+      "cueCount": 11,
+      "firstCueSec": 5.4,
+      "firstSpeechSec": 0.0,
+      "coverage": 0.55,
+      "hlsStatus": "HTTP 200",
+      "status": "FAIL",
+      "errors": [
+        "MISSING_INTRO: first_cue=5.4s vs speech=0.0s",
+        "MISSING_SPEECH_GAP: 75.0s-85.5s (10.5s)"
+      ],
+      "warnings": [
+        "SPEECH_GAP: 0.0s-5.4s (5.4s)",
+        "SPEECH_GAP: 36.6s-42.1s (5.6s)"
+      ]
+    },
+    {
+      "videoId": "tva-000553955",
+      "category": "政治",
+      "titleJp": "北朝鮮　弾道ミサイル2発発射　いずれも日本のEEZ外に落下か　被害確認されず　防衛省",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 59.35,
+      "cueCount": 8,
+      "firstCueSec": 0.0,
+      "firstSpeechSec": 0.0,
+      "coverage": 0.86,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
     {
       "videoId": "tva-000553601",
       "category": "社会",
@@ -153,66 +221,6 @@
       "firstCueSec": 0.0,
       "firstSpeechSec": 0.0,
       "coverage": 0.94,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553398",
-      "category": "政治",
-      "titleJp": "高市総理「満額なら28万円」　中低所得者向け支援金　2029年度以降で検討",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 35.26,
-      "cueCount": 6,
-      "firstCueSec": 0.0,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.81,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553376",
-      "category": "政治",
-      "titleJp": "高市総理大臣「短時間出席した」　関大臣パーティーへの出席認める",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 42.65,
-      "cueCount": 6,
-      "firstCueSec": 0.58,
-      "firstSpeechSec": 0.5,
-      "coverage": 0.84,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553357",
-      "category": "国際",
-      "titleJp": "北朝鮮テコンドー　文化遺産に登録　韓国は南北共同登録を目指す",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 53.06,
-      "cueCount": 9,
-      "firstCueSec": 0.4,
-      "firstSpeechSec": 1.0,
-      "coverage": 0.87,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553365",
-      "category": "経済",
-      "titleJp": "アレコレ値上げも…安いのは？　年末年始の“お得食材”あります",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 100.37,
-      "cueCount": 18,
-      "firstCueSec": 0.4,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.8,
       "hlsStatus": "HTTP 200",
       "status": "PASS",
       "errors": [],
