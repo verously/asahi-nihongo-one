@@ -1,13 +1,80 @@
 {
   "summary": {
-    "auditedAt": "2026-12-09T11:34:32.509022+00:00",
+    "auditedAt": "2026-12-10T03:12:44.094566+00:00",
     "syncEngine": "whisper-small-gemini-multimodal-v6",
     "total": 14,
-    "passed": 12,
+    "passed": 10,
     "warned": 1,
-    "failed": 1
+    "failed": 3
   },
   "videos": [
+    {
+      "videoId": "tva-000554117",
+      "category": "社会",
+      "titleJp": "広島 歯科医院で発砲 2人死亡 予約せず来院し犯行か　治療めぐりトラブルか",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 63.19,
+      "cueCount": 8,
+      "firstCueSec": 0.86,
+      "firstSpeechSec": 1.0,
+      "coverage": 0.78,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "videoId": "tva-000554078",
+      "category": "経済",
+      "titleJp": "渋谷駅近くに「スナック横丁」開業　トレーラーハウス活用　再開発工事の空き地",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 73.94,
+      "cueCount": 12,
+      "firstCueSec": 8.22,
+      "firstSpeechSec": 0.5,
+      "coverage": 0.72,
+      "hlsStatus": "HTTP 200",
+      "status": "FAIL",
+      "errors": [
+        "MISSING_INTRO: first_cue=8.2s vs speech=0.5s",
+        "MISSING_SPEECH_GAP: 0.5s-8.2s (7.7s)"
+      ],
+      "warnings": []
+    },
+    {
+      "videoId": "tva-000554095",
+      "category": "政治",
+      "titleJp": "国家公務員に冬のボーナス　5年連続の増額",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 44.03,
+      "cueCount": 5,
+      "firstCueSec": 0.98,
+      "firstSpeechSec": 1.0,
+      "coverage": 0.88,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "videoId": "tva-000554069",
+      "category": "国際",
+      "titleJp": "エルニーニョと高水温でエサ不足　アシカ“座礁”懸念　「多く死んでしまう可能性」",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 67.84,
+      "cueCount": 10,
+      "firstCueSec": 5.68,
+      "firstSpeechSec": 0.0,
+      "coverage": 0.76,
+      "hlsStatus": "HTTP 200",
+      "status": "FAIL",
+      "errors": [
+        "MISSING_INTRO: first_cue=5.7s vs speech=0.0s"
+      ],
+      "warnings": [
+        "SPEECH_GAP: 0.0s-5.7s (5.7s)"
+      ]
+    },
     {
       "videoId": "tva-000553898",
       "category": "社会",
@@ -161,66 +228,6 @@
       "firstCueSec": 0.6,
       "firstSpeechSec": 1.0,
       "coverage": 0.81,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553530",
-      "category": "経済",
-      "titleJp": "ボーナスの使い道　「投資」が最多　食料品減税なら約3割「外食減らす」",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 68.8,
-      "cueCount": 11,
-      "firstCueSec": 1.84,
-      "firstSpeechSec": 0.5,
-      "coverage": 0.84,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553434",
-      "category": "社会",
-      "titleJp": "初代体操のお姉さん・秋元杏月さんが一日署長に　冬休み期間の交通安全呼びかけ",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 74.43,
-      "cueCount": 13,
-      "firstCueSec": 1.8,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.8,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553436",
-      "category": "社会",
-      "titleJp": "大型トラックが宇都宮ライトレールの線路柵に衝突　運転していた70代男性死亡　栃木",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 70.04,
-      "cueCount": 12,
-      "firstCueSec": 1.8,
-      "firstSpeechSec": 0.5,
-      "coverage": 0.8,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553356",
-      "category": "社会",
-      "titleJp": "【関東の天気】活発な雨雲 通勤時は本降りの雨　まさに季節外れ また20℃超も",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 147.48,
-      "cueCount": 31,
-      "firstCueSec": 0.0,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.94,
       "hlsStatus": "HTTP 200",
       "status": "PASS",
       "errors": [],
