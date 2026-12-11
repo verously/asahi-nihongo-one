@@ -1,6 +1,6 @@
 {
   "summary": {
-    "auditedAt": "2026-12-10T22:55:34.916694+00:00",
+    "auditedAt": "2026-12-11T15:18:14.342695+00:00",
     "syncEngine": "whisper-small-gemini-multimodal-v6",
     "total": 14,
     "passed": 11,
@@ -8,6 +8,66 @@
     "failed": 2
   },
   "videos": [
+    {
+      "videoId": "tva-000554617",
+      "category": "社会",
+      "titleJp": "「内密出産」自民と維新がこどもが家庭庁に要望書提出　法制化「ネガティブな議員も」",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 96.62,
+      "cueCount": 13,
+      "firstCueSec": 0.74,
+      "firstSpeechSec": 0.0,
+      "coverage": 0.85,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "videoId": "tva-000554575",
+      "category": "政治",
+      "titleJp": "消費減税法案　参院特別委で否決　政府与党は本会議で逆転可決・成立目指す",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 97.96,
+      "cueCount": 12,
+      "firstCueSec": 0.36,
+      "firstSpeechSec": 0.0,
+      "coverage": 0.91,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "videoId": "tva-000554563",
+      "category": "経済",
+      "titleJp": "講談社　懸賞企画の賞品5500人以上未発送　ViViや週刊少年マガジンなど対象",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 81.88,
+      "cueCount": 14,
+      "firstCueSec": 0.74,
+      "firstSpeechSec": 0.5,
+      "coverage": 0.88,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "videoId": "tva-000554423",
+      "category": "国際",
+      "titleJp": "大迫力！ 葛飾北斎の世界がNYに　日米協力で最先端没入型空間が誕生",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 81.0,
+      "cueCount": 13,
+      "firstCueSec": 0.88,
+      "firstSpeechSec": 0.5,
+      "coverage": 0.81,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
     {
       "videoId": "tva-000554354",
       "category": "社会",
@@ -169,66 +229,6 @@
         "SPEECH_GAP: 0.0s-5.4s (5.4s)",
         "SPEECH_GAP: 36.6s-42.1s (5.6s)"
       ]
-    },
-    {
-      "videoId": "tva-000553955",
-      "category": "政治",
-      "titleJp": "北朝鮮　弾道ミサイル2発発射　いずれも日本のEEZ外に落下か　被害確認されず　防衛省",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 59.35,
-      "cueCount": 8,
-      "firstCueSec": 0.0,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.86,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553601",
-      "category": "社会",
-      "titleJp": "皇后さま63歳の誕生日　熊本地震など被災地への思いつづる",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 129.43,
-      "cueCount": 20,
-      "firstCueSec": 0.2,
-      "firstSpeechSec": 0.5,
-      "coverage": 0.82,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553723",
-      "category": "国際",
-      "titleJp": "【速報】ドイツ AfDの州首相が誕生…戦後初　極右政権発足へ",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 54.44,
-      "cueCount": 7,
-      "firstCueSec": 0.0,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.85,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553622",
-      "category": "政治",
-      "titleJp": "“税収格差”都税を地方に　小池都知事「極めて不合理」",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 178.37,
-      "cueCount": 33,
-      "firstCueSec": 0.0,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.76,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
     }
   ]
 }
