@@ -1,13 +1,77 @@
 {
   "summary": {
-    "auditedAt": "2026-12-11T15:18:14.342695+00:00",
+    "auditedAt": "2026-12-12T09:43:48.402880+00:00",
     "syncEngine": "whisper-small-gemini-multimodal-v6",
     "total": 14,
-    "passed": 11,
-    "warned": 1,
-    "failed": 2
+    "passed": 13,
+    "warned": 0,
+    "failed": 1
   },
   "videos": [
+    {
+      "videoId": "tva-000554774",
+      "category": "社会",
+      "titleJp": "“冬の晴れ間”各地で多く人が…　北日本は寒さ厳しく",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 150.31,
+      "cueCount": 22,
+      "firstCueSec": 0.4,
+      "firstSpeechSec": 0.5,
+      "coverage": 0.64,
+      "hlsStatus": "HTTP 200",
+      "status": "FAIL",
+      "errors": [
+        "MISSING_SPEECH_GAP: 81.3s-88.4s (7.0s)"
+      ],
+      "warnings": [
+        "SPEECH_GAP: 139.0s-143.9s (4.9s)"
+      ]
+    },
+    {
+      "videoId": "tva-000554795",
+      "category": "国際",
+      "titleJp": "年末年始に一時停戦で合意　米ロ首脳　ウクライナめぐり",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 58.52,
+      "cueCount": 11,
+      "firstCueSec": 1.02,
+      "firstSpeechSec": 1.0,
+      "coverage": 0.83,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "videoId": "tva-000554673",
+      "category": "経済",
+      "titleJp": "「明太フランス」訪日客に人気　「ザクザク」カット音で魅了　1日1600本売り上げも",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 76.37,
+      "cueCount": 15,
+      "firstCueSec": 0.96,
+      "firstSpeechSec": 1.0,
+      "coverage": 0.75,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "videoId": "tva-000554658",
+      "category": "政治",
+      "titleJp": "消費減税法案　参議院の特別委員会で否決　国会会期は23日まで延長",
+      "syncMode": "whisper_gemini_multimodal_v6",
+      "duration": 68.86,
+      "cueCount": 8,
+      "firstCueSec": 0.6,
+      "firstSpeechSec": 1.0,
+      "coverage": 0.78,
+      "hlsStatus": "HTTP 200",
+      "status": "PASS",
+      "errors": [],
+      "warnings": []
+    },
     {
       "videoId": "tva-000554617",
       "category": "社会",
@@ -157,78 +221,6 @@
       "status": "PASS",
       "errors": [],
       "warnings": []
-    },
-    {
-      "videoId": "tva-000554069",
-      "category": "国際",
-      "titleJp": "エルニーニョと高水温でエサ不足　アシカ“座礁”懸念　「多く死んでしまう可能性」",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 67.84,
-      "cueCount": 10,
-      "firstCueSec": 5.68,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.76,
-      "hlsStatus": "HTTP 200",
-      "status": "FAIL",
-      "errors": [
-        "MISSING_INTRO: first_cue=5.7s vs speech=0.0s"
-      ],
-      "warnings": [
-        "SPEECH_GAP: 0.0s-5.7s (5.7s)"
-      ]
-    },
-    {
-      "videoId": "tva-000553898",
-      "category": "社会",
-      "titleJp": "県運営の“婚活”全員の情報漏洩　年収に身長…“退会者分”まで　新潟",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 90.52,
-      "cueCount": 19,
-      "firstCueSec": 0.86,
-      "firstSpeechSec": 1.0,
-      "coverage": 0.77,
-      "hlsStatus": "HTTP 200",
-      "status": "PASS",
-      "errors": [],
-      "warnings": []
-    },
-    {
-      "videoId": "tva-000553895",
-      "category": "経済",
-      "titleJp": "“風向き”変える？プロおすすめ　寒さ復活で暖房“お得な”使い方",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 91.41,
-      "cueCount": 15,
-      "firstCueSec": 0.8,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.7,
-      "hlsStatus": "HTTP 200",
-      "status": "WARN",
-      "errors": [],
-      "warnings": [
-        "SPEECH_GAP: 35.5s-41.1s (5.7s)"
-      ]
-    },
-    {
-      "videoId": "tva-000553892",
-      "category": "国際",
-      "titleJp": "大雪“スリップ”多重事故も発生“路面凍結”警報　転倒相次ぐ　中国",
-      "syncMode": "whisper_gemini_multimodal_v6",
-      "duration": 95.32,
-      "cueCount": 11,
-      "firstCueSec": 5.4,
-      "firstSpeechSec": 0.0,
-      "coverage": 0.55,
-      "hlsStatus": "HTTP 200",
-      "status": "FAIL",
-      "errors": [
-        "MISSING_INTRO: first_cue=5.4s vs speech=0.0s",
-        "MISSING_SPEECH_GAP: 75.0s-85.5s (10.5s)"
-      ],
-      "warnings": [
-        "SPEECH_GAP: 0.0s-5.4s (5.4s)",
-        "SPEECH_GAP: 36.6s-42.1s (5.6s)"
-      ]
     }
   ]
 }
