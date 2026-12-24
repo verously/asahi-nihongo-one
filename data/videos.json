@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-24T13:56:58.721159+00:00",
+  "updatedAt": "2026-12-24T22:58:30.371598+00:00",
   "syncEngine": "whisper-small-gemini-multimodal-v6",
   "glossaryFeedbackCount": 1,
   "globalOffsetSec": 0.0,
@@ -1951,7 +1951,7 @@
     }
   ],
   "qaSummary": {
-    "auditedAt": "2026-12-24T13:59:31.440747+00:00",
+    "auditedAt": "2026-12-24T22:59:44.899622+00:00",
     "syncEngine": "whisper-small-gemini-multimodal-v6",
     "total": 14,
     "passed": 13,
