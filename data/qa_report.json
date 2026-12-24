@@ -1,6 +1,6 @@
 {
   "summary": {
-    "auditedAt": "2026-12-24T06:12:36.882514+00:00",
+    "auditedAt": "2026-12-24T13:59:31.440747+00:00",
     "syncEngine": "whisper-small-gemini-multimodal-v6",
     "total": 14,
     "passed": 13,
